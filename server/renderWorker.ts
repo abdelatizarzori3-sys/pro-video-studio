@@ -100,6 +100,16 @@ async function updateJob(jobId: number, status: string, progress: number, output
 
 async function claimNextJob(): Promise<ExportJob | null> {
   return pool.begin(async tx => {
+    // A worker can be terminated by a runner timeout or host shutdown after claiming
+    // a job. Re-queue only jobs with no heartbeat for six hours: longer than the
+    // GitHub Actions worker timeout, while active renders keep updatedAt fresh.
+    const recovered = await tx.unsafe(
+      "UPDATE export_jobs SET status = 'queued', progress = 0, \"updatedAt\" = NOW() WHERE status IN ('preparing', 'rendering') AND \"updatedAt\" < NOW() - INTERVAL '6 hours' RETURNING id"
+    ) as unknown as Array<{ id: number }>;
+    if (recovered.length) {
+      console.warn(`[render-worker] Re-queued ${recovered.length} stale export job(s): ${recovered.map(row => row.id).join(", ")}`);
+    }
+
     const rows = await tx.unsafe("SELECT id, \"projectId\", \"userId\", quality, format FROM export_jobs WHERE status = 'queued' ORDER BY \"createdAt\" ASC LIMIT 1 FOR UPDATE SKIP LOCKED") as unknown as ExportJob[];
     const job = rows[0];
     if (!job) return null;
