@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createPool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import { spawn } from "node:child_process";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -53,7 +53,7 @@ function runFfmpeg(args: string[], onProgress?: (fraction: number) => void): Pro
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", chunk => {
       stdoutBuffer += String(chunk);
-      const lines = stdoutBuffer.split(/\\r?\\n/);
+      const lines = stdoutBuffer.split(/\r?\n/);
       stdoutBuffer = lines.pop() ?? "";
       for (const line of lines) {
         if (line.startsWith("out_time_ms=") && onProgress) {
@@ -81,7 +81,7 @@ async function resolveMediaUrl(rawUrl: string, storageKey?: string): Promise<str
 }
 
 async function downloadMedia(url: string, destination: string): Promise<void> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  const response = await fetch(url, { signal: AbortSignal.timeout(600_000) });
   if (!response.ok || !response.body) throw new Error(`Media download failed (${response.status})`);
   const declaredLength = Number(response.headers.get("content-length") ?? 0);
   if (declaredLength > 500 * 1024 * 1024) throw new Error("A source media file exceeds the 500MB worker limit");
@@ -125,10 +125,10 @@ async function renderJob(job: ExportJob): Promise<void> {
       const scene = scenes[index]!;
       const subtitlePath = path.join(workDir, `scene-${index + 1}.srt`);
       const segmentPath = path.join(workDir, `scene-${index + 1}.mp4`);
-      const title = String(scene.visualText || scene.title || "").replace(/\\r?\\n/g, " ").trim();
-      const narration = String(scene.narration || "").replace(/\\r?\\n/g, " ").trim();
-      const caption = [title, narration].filter(Boolean).join("\\n");
-      await writeFile(subtitlePath, `1\\n00:00:00,000 --> ${formatSrtTimestamp(scene.durationSeconds)}\\n${caption}\\n\\n`, "utf8");
+      const title = String(scene.visualText || scene.title || "").replace(/\r?\n/g, " ").trim();
+      const narration = String(scene.narration || "").replace(/\r?\n/g, " ").trim();
+      const caption = [title, narration].filter(Boolean).join("\n");
+      await writeFile(subtitlePath, `1\n00:00:00,000 --> ${formatSrtTimestamp(scene.durationSeconds)}\n${caption}\n\n`, "utf8");
       const matchingImage = assetRows.find(asset => asset.kind === "image" && asset.sceneId === scene.id) ?? assetRows.find(asset => asset.kind === "image" && asset.sceneId === null);
       const imageUrl = scene.imageUrl || matchingImage?.url;
       const imagePath = imageUrl ? path.join(workDir, `scene-${index + 1}-image`) : null;
@@ -151,7 +151,7 @@ async function renderJob(job: ExportJob): Promise<void> {
     }
 
     const concatPath = path.join(workDir, "concat.txt");
-    await writeFile(concatPath, segmentPaths.map(file => `file '${file.replace(/'/g, "'\\''")}'`).join("\\n"), "utf8");
+    await writeFile(concatPath, segmentPaths.map(file => `file '${file}'`).join("\n"), "utf8");
     const silentVideoPath = path.join(workDir, "silent.mp4");
     await runFfmpeg(["-f", "concat", "-safe", "0", "-i", concatPath, "-c", "copy", "-an", silentVideoPath]);
 
