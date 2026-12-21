@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createPool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -117,7 +117,6 @@ async function renderJob(job: ExportJob): Promise<void> {
     const totalDuration = scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0);
     if (totalDuration > 5400) throw new Error("مدة المشروع تتجاوز الحد الحالي البالغ 90 دقيقة");
     const size = renderSize(job.quality);
-    const fontPath = "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf";
     const segmentPaths: string[] = [];
     let completedDuration = 0;
 
