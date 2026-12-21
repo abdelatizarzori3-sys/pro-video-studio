@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { createPool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
+import postgres from "postgres";
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -10,15 +10,15 @@ import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 import { storageGetSignedUrl, storagePutFile } from "./storage";
 
-type ExportJob = RowDataPacket & { id: number; projectId: number; userId: number; quality: string; format: string };
-type Scene = RowDataPacket & { id: number; sceneIndex: number; title: string; durationSeconds: number; narration: string | null; visualText: string | null; imageUrl: string | null };
-type Asset = RowDataPacket & { id: number; sceneId: number | null; name: string; storageKey: string; url: string; mimeType: string; kind: string };
-type TimelineClip = RowDataPacket & { track: string; startSeconds: number; durationSeconds: number; volume: number; muted: number; assetUrl: string | null };
+type ExportJob = { id: number; projectId: number; userId: number; quality: string; format: string };
+type Scene = { id: number; sceneIndex: number; title: string; durationSeconds: number; narration: string | null; visualText: string | null; imageUrl: string | null };
+type Asset = { id: number; sceneId: number | null; name: string; storageKey: string; url: string; mimeType: string; kind: string };
+type TimelineClip = { track: string; startSeconds: number; durationSeconds: number; volume: number; muted: number; assetUrl: string | null };
 type RenderSize = { width: number; height: number };
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required by the render worker");
-const pool = createPool(databaseUrl);
+const pool = postgres(databaseUrl, { max: 1, idle_timeout: 20, connect_timeout: 10 });
 const pollIntervalMs = Number(process.env.RENDER_POLL_INTERVAL_MS ?? 5000);
 let stopping = false;
 let activeJob = false;
@@ -92,26 +92,28 @@ async function downloadMedia(url: string, destination: string): Promise<void> {
 
 async function updateJob(jobId: number, status: string, progress: number, outputUrl?: string | null): Promise<void> {
   if (outputUrl === undefined) {
-    await pool.execute("UPDATE export_jobs SET status = ?, progress = ?, updatedAt = NOW() WHERE id = ?", [status, Math.round(progress), jobId]);
+    await pool.unsafe("UPDATE export_jobs SET status = $1, progress = $2, \"updatedAt\" = NOW() WHERE id = $3", [status, Math.round(progress), jobId]);
   } else {
-    await pool.execute("UPDATE export_jobs SET status = ?, progress = ?, outputUrl = ?, updatedAt = NOW() WHERE id = ?", [status, Math.round(progress), outputUrl, jobId]);
+    await pool.unsafe("UPDATE export_jobs SET status = $1, progress = $2, \"outputUrl\" = $3, \"updatedAt\" = NOW() WHERE id = $4", [status, Math.round(progress), outputUrl, jobId]);
   }
 }
 
 async function claimNextJob(): Promise<ExportJob | null> {
-  const [rows] = await pool.query<ExportJob[]>("SELECT id, projectId, userId, quality, format FROM export_jobs WHERE status = 'queued' ORDER BY createdAt ASC LIMIT 1");
-  const job = rows[0];
-  if (!job) return null;
-  const [result] = await pool.execute<ResultSetHeader>("UPDATE export_jobs SET status = 'preparing', progress = 1, updatedAt = NOW() WHERE id = ? AND status = 'queued'", [job.id]);
-  return result.affectedRows === 1 ? job : null;
+  return pool.begin(async tx => {
+    const rows = await tx.unsafe("SELECT id, \"projectId\", \"userId\", quality, format FROM export_jobs WHERE status = 'queued' ORDER BY \"createdAt\" ASC LIMIT 1 FOR UPDATE SKIP LOCKED") as unknown as ExportJob[];
+    const job = rows[0];
+    if (!job) return null;
+    await tx.unsafe("UPDATE export_jobs SET status = 'preparing', progress = 1, \"updatedAt\" = NOW() WHERE id = $1 AND status = 'queued'", [job.id]);
+    return job;
+  });
 }
 
 async function renderJob(job: ExportJob): Promise<void> {
   const workDir = await mkdtemp(path.join(tmpdir(), `pro-video-export-${job.id}-`));
   try {
-    const [sceneRows] = await pool.query<Scene[]>("SELECT id, sceneIndex, title, durationSeconds, narration, visualText, imageUrl FROM video_scenes WHERE projectId = ? ORDER BY sceneIndex ASC", [job.projectId]);
-    const [assetRows] = await pool.query<Asset[]>("SELECT id, sceneId, name, storageKey, url, mimeType, kind FROM project_assets WHERE projectId = ? AND userId = ? ORDER BY createdAt ASC", [job.projectId, job.userId]);
-    const [clipRows] = await pool.query<TimelineClip[]>("SELECT track, startSeconds, durationSeconds, volume, muted, assetUrl FROM timeline_clips WHERE projectId = ? AND userId = ? ORDER BY startSeconds ASC", [job.projectId, job.userId]);
+    const sceneRows = await pool.unsafe("SELECT id, \"sceneIndex\", title, \"durationSeconds\", narration, \"visualText\", \"imageUrl\" FROM video_scenes WHERE \"projectId\" = $1 ORDER BY \"sceneIndex\" ASC", [job.projectId]) as unknown as Scene[];
+    const assetRows = await pool.unsafe("SELECT id, \"sceneId\", name, \"storageKey\", url, \"mimeType\", kind FROM project_assets WHERE \"projectId\" = $1 AND \"userId\" = $2 ORDER BY \"createdAt\" ASC", [job.projectId, job.userId]) as unknown as Asset[];
+    const clipRows = await pool.unsafe("SELECT track, \"startSeconds\", \"durationSeconds\", volume, muted, \"assetUrl\" FROM timeline_clips WHERE \"projectId\" = $1 AND \"userId\" = $2 ORDER BY \"startSeconds\" ASC", [job.projectId, job.userId]) as unknown as TimelineClip[];
     if (!sceneRows.length) throw new Error("لا توجد مشاهد محفوظة في هذا المشروع");
     const scenes = sceneRows.map(scene => ({ ...scene, durationSeconds: Math.max(1, Math.min(5400, Number(scene.durationSeconds) || 1)) }));
     const totalDuration = scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0);
@@ -228,14 +230,14 @@ async function main(): Promise<void> {
     }
   }
   if (activeJob) console.info("[render-worker] Shutdown requested; active job finished.");
-  await pool.end();
+  await pool.end({ timeout: 5 });
   console.info("[render-worker] Stopped.");
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   void main().catch(async error => {
     console.error("[render-worker] Fatal error:", error);
-    await pool.end().catch(() => undefined);
+    await pool.end({ timeout: 5 }).catch(() => undefined);
     process.exitCode = 1;
   });
 }
