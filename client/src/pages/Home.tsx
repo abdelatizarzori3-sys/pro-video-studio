@@ -109,7 +109,12 @@ export default function Home() {
 
   const handleFile = (file?: File) => {
     if (!file || !isAuthenticated) { toast.info("سجّل الدخول لرفع ملفات المشروع"); return; }
-    const reader = new FileReader(); reader.onload = () => uploadAsset.mutate({ projectId: selectedProjectId, name: file.name, mimeType: file.type || "application/octet-stream", dataBase64: String(reader.result) }); reader.readAsDataURL(file);
+    // Base64 adds roughly 33% to the request size; keep the JSON body below the 50MB parser limit.
+    if (file.size > 35 * 1024 * 1024) { toast.error("الحد الحالي للملف الواحد 35MB لتفادي فشل الرفع"); return; }
+    const reader = new FileReader();
+    reader.onerror = () => toast.error("تعذرت قراءة الملف من الجهاز");
+    reader.onload = () => { if (typeof reader.result === "string") uploadAsset.mutate({ projectId: selectedProjectId, name: file.name, mimeType: file.type || "application/octet-stream", dataBase64: reader.result }); else toast.error("تعذر تجهيز الملف للرفع"); };
+    reader.readAsDataURL(file);
   };
 
   return <div dir="rtl" className="studio-shell min-h-screen bg-[#f7fbfc] text-slate-900">
