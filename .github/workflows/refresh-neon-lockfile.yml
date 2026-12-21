@@ -1,4 +1,4 @@
-name: Refresh pnpm lockfile
+name: Refresh Neon migration branch lockfile
 
 on:
   push:
