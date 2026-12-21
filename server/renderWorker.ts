@@ -148,7 +148,7 @@ async function renderJob(job: ExportJob): Promise<void> {
         const signed = await resolveMediaUrl(imageUrl, scene.imageUrl ? undefined : matchingImage?.storageKey);
         await downloadMedia(signed, imagePath);
       }
-      const subtitleFilter = `subtitles='${escapeFilterPath(subtitlePath)}':force_style='FontName=Noto Sans Arabic,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=3,Outline=1,Shadow=0,Alignment=5,MarginV=90'`;
+      const subtitleFilter = `subtitles='${escapeFilterPath(subtitlePath)}':force_style='FontName=Noto Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=3,Outline=1,Shadow=0,Alignment=5,MarginV=90'`;
       const colors = ["0x102A43", "0x243B53", "0x334E68", "0x1F3A5F", "0x3B2F63"];
       const args = imagePath
         ? ["-loop", "1", "-framerate", "24", "-i", imagePath, "-t", String(scene.durationSeconds), "-vf", `scale=${size.width}:${size.height}:force_original_aspect_ratio=increase,crop=${size.width}:${size.height},${subtitleFilter}`]
