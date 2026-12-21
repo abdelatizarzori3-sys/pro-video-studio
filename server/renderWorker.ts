@@ -206,6 +206,7 @@ async function main(): Promise<void> {
     try {
       job = await claimNextJob();
       if (!job) {
+        if (process.argv.includes("--once")) break;
         await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
         continue;
       }
