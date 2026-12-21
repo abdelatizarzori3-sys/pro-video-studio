@@ -1,0 +1,19 @@
+services:
+  - type: worker
+    name: pro-video-studio-render-worker
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    branch: fix/safe-repair-2026-12-21
+    dockerfilePath: ./Dockerfile.worker
+    dockerContext: .
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: BUILT_IN_FORGE_API_URL
+        sync: false
+      - key: BUILT_IN_FORGE_API_KEY
+        sync: false
+      - key: RENDER_POLL_INTERVAL_MS
+        value: "5000"
