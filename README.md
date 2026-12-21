@@ -37,6 +37,13 @@ pnpm drizzle-kit generate
 
 تتضمن الجداول الأساسية `video_projects` و`video_scenes` و`project_assets` و`export_jobs`، إضافة إلى جدول `users` المدمج مع تسجيل الدخول.
 
+
+## Neon PostgreSQL (تجهيز آمن — غير مفعّل للتطبيق بعد)
+
+تم إنشاء مشروع Neon مستقل باسم `pro-video-studio` وقاعدة بيانات `pro_video_studio` على PostgreSQL 17. يحتوي هذا المستودع على مخطط PostgreSQL المقابل في `drizzle/neon/schema.ts` ونسخة SQL في `drizzle/neon/0001_initial.sql`. الجداول الستة والفهارس الأساسية طُبقت على Neon وتم التحقق من وجودها.
+
+**تنبيه توافق مهم:** التطبيق الحالي ما زال يستخدم `drizzle-orm/mysql2` ومخطط `drizzle/schema.ts`، كما أن عامل FFmpeg الحالي يعتمد على استعلامات MySQL. لذلك لا تغيّر `DATABASE_URL` في Vercel أو GitHub Actions إلى رابط Neon الآن؛ ذلك سيوقف اتصال التطبيق الحالي. هذه الإضافة تحفظ قاعدة Neon جاهزة دون التأثير على قاعدة MySQL الحالية. الخطوة التالية المطلوبة هي ترحيل طبقة البيانات والعامل إلى PostgreSQL، مع تحديث الاعتماديات وملف القفل وتشغيل الاختبارات، ثم تفعيل Neon في بيئات التشغيل بعد نجاح التحقق. لا تُنقل بيانات MySQL القديمة تلقائياً بهذه الخطوة.
+
 ## رفع المشروع إلى GitHub
 
 أنشئ مستودعاً فارغاً في GitHub، ثم نفّذ من جذر المشروع:
