@@ -223,6 +223,7 @@ async function main(): Promise<void> {
       }
     } catch (error) {
       console.error("[render-worker] Polling error:", error);
+      if (process.argv.includes("--once")) throw error;
       await new Promise(resolve => setTimeout(resolve, Math.max(pollIntervalMs, 10000)));
     }
   }
