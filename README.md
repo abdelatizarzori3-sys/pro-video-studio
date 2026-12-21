@@ -10,7 +10,7 @@
 
 ## التشغيل المحلي
 
-يتطلب المشروع Node.js 22 أو أحدث وpnpm. بعد تنزيل المستودع، شغّل الأوامر التالية:
+يتطلب المشروع Node.js 22 أو أحدث وpnpm. قاعدة التشغيل المستهدفة حالياً PostgreSQL على Neon. بعد تنزيل المستودع، شغّل الأوامر التالية:
 
 ```bash
 pnpm install
@@ -29,13 +29,20 @@ pnpm build
 
 ## قاعدة البيانات
 
-يبدأ المخطط من `drizzle/schema.ts`. بعد أي تعديل على الجداول، ولّد ترحيل Drizzle ثم راجع ملف SQL قبل تطبيقه على قاعدة البيانات:
+يبدأ مخطط PostgreSQL من `drizzle/schema.ts` ويستخدم Drizzle ORM مع مشغل `postgres`. إعداد Drizzle Kit في `drizzle.config.ts` مضبوط على PostgreSQL ويكتب الترحيلات الجديدة في `drizzle/pg-migrations`. بعد أي تعديل على الجداول، ولّد ترحيل Drizzle ثم راجع ملف SQL قبل تطبيقه على قاعدة البيانات:
 
 ```bash
 pnpm drizzle-kit generate
 ```
 
 تتضمن الجداول الأساسية `video_projects` و`video_scenes` و`project_assets` و`export_jobs`، إضافة إلى جدول `users` المدمج مع تسجيل الدخول.
+
+
+## Neon PostgreSQL (تجهيز آمن — غير مفعّل للتطبيق بعد)
+
+تم إنشاء مشروع Neon مستقل باسم `pro-video-studio` وقاعدة بيانات `pro_video_studio` على PostgreSQL 17. يحتوي هذا المستودع على مخطط PostgreSQL المقابل في `drizzle/neon/schema.ts` ونسخة SQL في `drizzle/neon/0001_initial.sql`. الجداول الستة والفهارس الأساسية طُبقت على Neon وتم التحقق من وجودها.
+
+**حالة ترحيل Neon:** طبقة Drizzle في `server/db.ts` وعامل FFmpeg في `server/renderWorker.ts` تم تحويلهما في فرع الترحيل إلى PostgreSQL، كما أصبح `drizzle/schema.ts` هو المخطط المعتمد. لا تزال عملية التفعيل تتطلب اكتمال تحديث ملف القفل والتحقق الآلي، ثم إضافة `DATABASE_URL` إلى Vercel وGitHub Actions. لا تُنقل بيانات MySQL القديمة تلقائياً؛ قاعدة Neon مستقلة ولا تحتوي إلا على المخطط والجداول الفارغة حتى تنفيذ ترحيل بيانات منفصل.
 
 ## رفع المشروع إلى GitHub
 
@@ -62,7 +69,7 @@ pnpm run worker:render
 
 توجد صورة حاوية مستقلة في `Dockerfile.worker` تتضمن FFmpeg وخط Noto العربي. يحتاج العامل إلى متغيرات البيئة التالية، وتُضبط كأسرار في منصة الاستضافة ولا تُحفظ في Git:
 
-- `DATABASE_URL`: اتصال قاعدة بيانات MySQL نفسها التي يستخدمها التطبيق.
+- `DATABASE_URL`: رابط اتصال PostgreSQL على Neon (استخدم pooled endpoint للتطبيق، ورابط direct للترحيلات).
 - `BUILT_IN_FORGE_API_URL` و`BUILT_IN_FORGE_API_KEY`: الوصول إلى تخزين الوسائط ورفع ملفات التصدير.
 - `RENDER_POLL_INTERVAL_MS` اختياري، والفاصل الافتراضي 5000ms.
 
@@ -77,7 +84,7 @@ pnpm run worker:render
 بعد دمج هذا التغيير في الفرع الافتراضي `main`، أضف الأسرار التالية من:
 `Settings → Secrets and variables → Actions → New repository secret`
 
-- `DATABASE_URL`: رابط اتصال MySQL المستخدم من التطبيق.
+- `DATABASE_URL`: رابط اتصال PostgreSQL على Neon (استخدم pooled endpoint للتطبيق، ورابط direct للترحيلات).
 - `BUILT_IN_FORGE_API_URL`: عنوان Forge Storage.
 - `BUILT_IN_FORGE_API_KEY`: مفتاح Forge Storage.
 
