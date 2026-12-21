@@ -5,7 +5,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { invokeLLM } from "./_core/llm";
 import { generateImage } from "./_core/imageGeneration";
-import { addAsset, addScene, createExport, createTimelineClip, getLatestExport, getProject, listProjects, listTimelineClips, reorderScenes, updateScene, updateSceneImage, updateTimelineClip, createProject } from "./db";
+import { addAsset, addScene, createExport, createTimelineClip, getLatestExport, getProject, listProjects, listTimelineClips, reorderScenes, updateScene, updateSceneImage, updateTimelineClip, createProject, updateProject } from "./db";
 import { storagePut } from "./storage";
 
 export const appRouter = router({
@@ -17,6 +17,7 @@ export const appRouter = router({
   projects: router({
     list: protectedProcedure.query(({ ctx }) => listProjects(ctx.user.id)),
     create: protectedProcedure.input(z.object({ title: z.string().min(1), description: z.string().optional() })).mutation(({ ctx, input }) => createProject(ctx.user.id, input.title, input.description)),
+    update: protectedProcedure.input(z.object({ id: z.number().int().positive(), title: z.string().trim().min(1).max(255) })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.id); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); return updateProject(ctx.user.id, input.id, input.title); }),
     get: protectedProcedure.input(z.object({ id: z.number() })).query(({ ctx, input }) => getProject(ctx.user.id, input.id)),
     addScene: protectedProcedure.input(z.object({ projectId: z.number(), title: z.string(), durationSeconds: z.number().min(1), narration: z.string().optional(), visualText: z.string().optional(), transition: z.string().optional() })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); return addScene(input.projectId, input); }),
     updateScene: protectedProcedure.input(z.object({ projectId: z.number(), sceneId: z.number(), title: z.string().optional(), durationSeconds: z.number().min(1).optional(), narration: z.string().optional(), visualText: z.string().optional(), transition: z.string().optional() })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project || !project.scenes.some(scene => scene.id === input.sceneId)) throw new Error("المشهد غير متاح للمستخدم الحالي"); return updateScene(input.projectId, input.sceneId, input); }),
