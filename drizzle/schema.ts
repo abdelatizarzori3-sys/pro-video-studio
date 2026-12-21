@@ -1,5 +1,5 @@
-import { integer, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
-
+import { sql } from "drizzle-orm";
+import { check, index, integer, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -11,7 +11,7 @@ export const users = pgTable("users", {
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [check("users_role_check", sql`${table.role} in ('user', 'admin')`)]);
 
 export const videoProjects = pgTable("video_projects", {
   id: serial("id").primaryKey(),
@@ -23,7 +23,10 @@ export const videoProjects = pgTable("video_projects", {
   aspectRatio: varchar("aspectRatio", { length: 16 }).default("16:9").notNull(),
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  check("video_projects_status_check", sql`${table.status} in ('draft', 'scripting', 'editing', 'rendering', 'ready')`),
+  index("video_projects_user_updated_idx").on(table.userId, table.updatedAt.desc()),
+]);
 
 export const videoScenes = pgTable("video_scenes", {
   id: serial("id").primaryKey(),
@@ -37,7 +40,7 @@ export const videoScenes = pgTable("video_scenes", {
   transition: varchar("transition", { length: 64 }).default("Dissolve").notNull(),
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [index("video_scenes_project_index_idx").on(table.projectId, table.sceneIndex)]);
 
 export const projectAssets = pgTable("project_assets", {
   id: serial("id").primaryKey(),
@@ -50,7 +53,10 @@ export const projectAssets = pgTable("project_assets", {
   mimeType: varchar("mimeType", { length: 128 }).notNull(),
   kind: varchar("kind", { length: 16 }).default("other").notNull(),
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  check("project_assets_kind_check", sql`${table.kind} in ('image', 'video', 'audio', 'other')`),
+  index("project_assets_project_user_idx").on(table.projectId, table.userId),
+]);
 
 export const timelineClips = pgTable("timeline_clips", {
   id: serial("id").primaryKey(),
@@ -65,7 +71,10 @@ export const timelineClips = pgTable("timeline_clips", {
   assetUrl: text("assetUrl"),
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  check("timeline_clips_track_check", sql`${table.track} in ('voice', 'music')`),
+  index("timeline_clips_project_user_idx").on(table.projectId, table.userId),
+]);
 
 export const exportJobs = pgTable("export_jobs", {
   id: serial("id").primaryKey(),
@@ -78,7 +87,11 @@ export const exportJobs = pgTable("export_jobs", {
   outputUrl: text("outputUrl"),
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  check("export_jobs_status_check", sql`${table.status} in ('queued', 'preparing', 'rendering', 'complete', 'failed')`),
+  index("export_jobs_user_project_created_idx").on(table.userId, table.projectId, table.createdAt.desc()),
+  index("export_jobs_queue_status_created_idx").on(table.status, table.createdAt),
+]);
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
