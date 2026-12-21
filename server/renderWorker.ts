@@ -206,6 +206,7 @@ async function main(): Promise<void> {
     try {
       job = await claimNextJob();
       if (!job) {
+        if (process.argv.includes("--once")) break;
         await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
         continue;
       }
@@ -222,6 +223,7 @@ async function main(): Promise<void> {
       }
     } catch (error) {
       console.error("[render-worker] Polling error:", error);
+      if (process.argv.includes("--once")) throw error;
       await new Promise(resolve => setTimeout(resolve, Math.max(pollIntervalMs, 10000)));
     }
   }
