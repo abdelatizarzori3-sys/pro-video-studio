@@ -41,6 +41,7 @@ const copy = {
     selectScene: "اختر المشهد أولاً", projectCreated: "تم إنشاء المشروع",
     createFailed: "تعذر إنشاء المشروع", rename: "احفظ اسم المشروع",
     noAudio: "ارفع ملف صوتي لإضافته إلى المسار", voice: "تعليق صوتي",
+    voiceHint: "النص يُحفظ كترجمة؛ لإضافة صوت مسموع ارفع ملفاً صوتياً إلى مسار التعليق.",
     music: "موسيقى", mute: "كتم الصوت", unmute: "إلغاء الكتم",
     seconds: "ث", signOut: "تسجيل الخروج", status: "حالة المهمة",
     noExport: "لا توجد عملية إنتاج بعد", generating: "جارٍ الإنشاء...",
@@ -77,6 +78,7 @@ const copy = {
     selectScene: "Select a scene first", projectCreated: "Project created",
     createFailed: "Could not create project", rename: "Save project name",
     noAudio: "Upload an audio file to add it to the timeline", voice: "Voice-over",
+    voiceHint: "Narration is saved as captions; upload an audio file to add audible voice-over.",
     music: "Music", mute: "Mute", unmute: "Unmute", seconds: "s",
     signOut: "Sign out", status: "Job status", noExport: "No render job yet",
     generating: "Generating...", uploading: "Uploading...", addIdea: "Turn your idea into editable scenes",
@@ -188,7 +190,7 @@ export default function Home() {
   const generateScript = trpc.projects.generateScript.useMutation();
   const generateImage = trpc.projects.generateImage.useMutation({
     onSuccess: async () => { await utils.projects.get.invalidate({ id: projectId! }); toast.success(t.imageReady); },
-    onError: () => toast.error(t.imageFailed)
+    onError: (error) => toast.error(error.message || t.imageFailed)
   });
   const uploadAsset = trpc.projects.uploadAsset.useMutation();
   const createClip = trpc.projects.createTimelineClip.useMutation({
@@ -199,7 +201,7 @@ export default function Home() {
   });
   const requestExport = trpc.projects.requestExport.useMutation({
     onSuccess: async () => { toast.success(t.exportStarted); await utils.projects.latestExport.invalidate({ projectId: projectId! }); setExportOpen(true); },
-    onError: () => toast.error(t.exportFailed)
+    onError: (error) => toast.error(error.message || t.exportFailed)
   });
 
   const handleCreateProject = () => createProject.mutate({ title: locale === "ar" ? "مشروع فيديو جديد" : "New video project", description: "Video production project" });
@@ -224,7 +226,7 @@ export default function Home() {
       if (result.title) await renameProject.mutateAsync({ id: projectId, title: result.title.slice(0, 255) });
       await utils.projects.get.invalidate({ id: projectId });
       toast.success(t.scriptReady);
-    } catch { toast.error(t.scriptFailed); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : t.scriptFailed); }
   };
   const handleGenerateImage = () => {
     if (!selectedScene || !projectId) { toast.info(t.selectScene); return; }
@@ -264,7 +266,7 @@ export default function Home() {
       }
       await utils.projects.get.invalidate({ id: projectId });
       toast.success(t.uploadSuccess);
-    } catch { toast.error(t.uploadFailed); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : t.uploadFailed); }
   };
   const handleExport = () => {
     if (!projectId || !scenes.length) { toast.info(t.noScenes); return; }
@@ -371,7 +373,7 @@ export default function Home() {
         <div className="pvs-timeline">
           <div className="pvs-section-heading"><div><h2>{t.timeline}</h2><small>{durationLabel} · {scenes.length} {t.scenes}</small></div><button className="pvs-secondary" onClick={() => startUpload("audio")}><Upload size={14}/>{t.upload}</button></div>
           <div className="pvs-track"><label><Clapperboard size={14}/>{t.videoTrack}</label><div className="pvs-track-content">{scenes.map((scene, index) => <button key={scene.id} onClick={() => setSelectedSceneId(scene.id)} className={`pvs-track-scene ${selectedScene?.id === scene.id ? "selected" : ""}`} style={{ flex: Math.max(1, scene.durationSeconds) }}><span>{index + 1}. {scene.title}</span><small>{scene.durationSeconds}s</small></button>)}</div></div>
-          {(["voice", "music"] as Track[]).map(track => <div className="pvs-track" key={track}><label>{track === "voice" ? <Mic2 size={14}/> : <Music2 size={14}/>}{track === "voice" ? t.voiceTrack : t.musicTrack}</label><div className="pvs-track-content pvs-audio-track">{(clipsQuery.data ?? []).filter(c => c.track === track).map(clip => <div key={clip.id} className="pvs-audio-clip" style={{ marginInlineStart: `${clip.startSeconds / Math.max(1,durationTotal) * 100}%` }}><span>{clip.name}</span><small>{clip.durationSeconds}s</small><button title={clip.muted ? t.unmute : t.mute} onClick={() => updateClip.mutate({ projectId, clipId: clip.id, muted: !clip.muted })}>{clip.muted ? <VolumeX size={13}/> : <Volume2 size={13}/>}</button><input aria-label="Volume" type="range" min="0" max="100" value={clip.volume} onChange={e => updateClip.mutate({ projectId, clipId: clip.id, volume: Number(e.target.value) })}/></div>)}{!(clipsQuery.data ?? []).some(c => c.track === track) && <span className="pvs-track-empty">{track === "voice" ? t.noAudio : t.noAudio}</span>}</div></div>)}
+          {(["voice", "music"] as Track[]).map(track => <div className="pvs-track" key={track}><label>{track === "voice" ? <Mic2 size={14}/> : <Music2 size={14}/>}{track === "voice" ? t.voiceTrack : t.musicTrack}</label><div className="pvs-track-content pvs-audio-track">{(clipsQuery.data ?? []).filter(c => c.track === track).map(clip => <div key={clip.id} className="pvs-audio-clip" style={{ marginInlineStart: `${clip.startSeconds / Math.max(1,durationTotal) * 100}%` }}><span>{clip.name}</span><small>{clip.durationSeconds}s</small><input aria-label="Clip start" title="Start position" type="range" min="0" max={Math.max(1, durationTotal)} value={clip.startSeconds} onChange={e => updateClip.mutate({ projectId, clipId: clip.id, startSeconds: Number(e.target.value) })}/><button title={clip.muted ? t.unmute : t.mute} onClick={() => updateClip.mutate({ projectId, clipId: clip.id, muted: !clip.muted })}>{clip.muted ? <VolumeX size={13}/> : <Volume2 size={13}/>}</button><input aria-label="Volume" type="range" min="0" max="100" value={clip.volume} onChange={e => updateClip.mutate({ projectId, clipId: clip.id, volume: Number(e.target.value) })}/></div>)}{!(clipsQuery.data ?? []).some(c => c.track === track) && <span className="pvs-track-empty">{track === "voice" ? t.noAudio : t.noAudio}</span>}</div></div>)}
         </div>
       </section>
 
@@ -389,7 +391,7 @@ export default function Home() {
           <small>{t.languageHint}</small>
           <button className="pvs-primary pvs-wide" disabled={generateScript.isPending || !projectId} onClick={() => void handleGenerateScript()}>{generateScript.isPending ? <Loader2 className="spin" size={15}/> : <Sparkles size={15}/>}{generateScript.isPending ? t.generating : t.generate}</button>
           <div className="pvs-divider"/>
-          {selectedScene && <><h3>{t.edit}</h3><label>{t.title}</label><input value={sceneDraft.title} onChange={e => setSceneDraft(s => ({...s,title:e.target.value}))}/><label>{t.duration}</label><input type="number" min="1" max="5400" value={sceneDraft.durationSeconds} onChange={e => setSceneDraft(s => ({...s,durationSeconds:Number(e.target.value)}))}/><label>{t.narration}</label><textarea rows={4} value={sceneDraft.narration} onChange={e => setSceneDraft(s => ({...s,narration:e.target.value}))}/><label>{t.caption}</label><textarea rows={2} value={sceneDraft.visualText} onChange={e => setSceneDraft(s => ({...s,visualText:e.target.value}))}/><label>{t.transition}</label><select value={sceneDraft.transition} onChange={e => setSceneDraft(s => ({...s,transition:e.target.value}))}><option>Dissolve</option><option>Fade</option><option>Wipe</option><option>Cut</option></select><button className="pvs-secondary pvs-wide" onClick={saveScene}><Save size={14}/>{t.save}</button><button className="pvs-secondary pvs-wide" disabled={generateImage.isPending} onClick={handleGenerateImage}>{generateImage.isPending ? <Loader2 className="spin" size={14}/> : <ImagePlus size={14}/>}{t.generateImage}</button></>}
+          {selectedScene && <><h3>{t.edit}</h3><label>{t.title}</label><input value={sceneDraft.title} onChange={e => setSceneDraft(s => ({...s,title:e.target.value}))}/><label>{t.duration}</label><input type="number" min="1" max="5400" value={sceneDraft.durationSeconds} onChange={e => setSceneDraft(s => ({...s,durationSeconds:Number(e.target.value)}))}/><label>{t.narration}</label><small>{t.voiceHint}</small><textarea rows={4} value={sceneDraft.narration} onChange={e => setSceneDraft(s => ({...s,narration:e.target.value}))}/><label>{t.caption}</label><textarea rows={2} value={sceneDraft.visualText} onChange={e => setSceneDraft(s => ({...s,visualText:e.target.value}))}/><label>{t.transition}</label><select value={sceneDraft.transition} onChange={e => setSceneDraft(s => ({...s,transition:e.target.value}))}><option>Dissolve</option><option>Fade</option><option>Wipe</option><option>Cut</option></select><button className="pvs-secondary pvs-wide" onClick={saveScene}><Save size={14}/>{t.save}</button><button className="pvs-secondary pvs-wide" disabled={generateImage.isPending} onClick={handleGenerateImage}>{generateImage.isPending ? <Loader2 className="spin" size={14}/> : <ImagePlus size={14}/>}{t.generateImage}</button></>}
         </div>}
 
         {activePanel === "media" && <div className="pvs-panel-content">
