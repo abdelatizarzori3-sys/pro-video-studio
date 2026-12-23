@@ -1,150 +1,419 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DragEvent } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { shouldToggleMute, shouldTogglePreview } from "@/lib/keyboardShortcuts";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Film, Sparkles, Upload, Play, Pause, Plus, WandSparkles, Music2, Mic2, Type, Scissors, Download, CheckCircle2, Clock3, Settings2, LayoutDashboard, FolderOpen, ChevronLeft, MoreHorizontal, Image as ImageIcon, Layers3, Volume2, VolumeX } from "lucide-react";
+import {
+  Film, FolderPlus, Clapperboard, Upload, ImagePlus, WandSparkles, Play,
+  Pause, Download, Languages, Settings2, Scissors, Music2, Mic2, Type,
+  Trash2, Save, Plus, ChevronDown, Check, Clock3, Loader2, Video,
+  FileAudio, FileImage, Volume2, VolumeX, Sparkles, LogOut, PanelLeftClose,
+  PanelLeftOpen, MonitorPlay, Layers3, ArrowUp, ArrowDown
+} from "lucide-react";
 
-const demoScenes = [
-  { id: 1, title: "المقدمة — سؤال كبير", durationSeconds: 24, narration: "في كل قصة عظيمة، هناك سؤال يغيّر طريقة رؤيتنا للعالم.", visualText: "كيف تبدأ الحكاية؟", color: "from-cyan-400 to-blue-500", transition: "Dissolve" },
-  { id: 2, title: "الفصل الأول — الشرارة", durationSeconds: 48, narration: "تبدأ الشرارة حين يقرر الإنسان أن ينظر إلى المألوف بعين جديدة.", visualText: "الشرارة الأولى", color: "from-orange-300 to-rose-500", transition: "Wipe" },
-  { id: 3, title: "الفصل الثاني — المسار", durationSeconds: 72, narration: "كل خطوة تكشف طبقة جديدة، وكل اختيار يصنع مساراً مختلفاً.", visualText: "طريق من الاحتمالات", color: "from-teal-300 to-emerald-500", transition: "Fade" },
-  { id: 4, title: "الخاتمة — أثر باقٍ", durationSeconds: 36, narration: "وفي النهاية، لا يبقى من الرحلة سوى الأثر الذي تركناه في الآخرين.", visualText: "اترك أثراً", color: "from-violet-300 to-indigo-500", transition: "Dissolve" },
-];
+type Locale = "ar" | "en";
+type Track = "voice" | "music";
+const copy = {
+  ar: {
+    brand: "PRO VIDEO STUDIO", tagline: "استوديو إنتاج الفيديو",
+    workspace: "مساحة العمل", projects: "المشاريع", assets: "الوسائط",
+    newProject: "مشروع جديد", projectName: "اسم المشروع", save: "حفظ التغييرات",
+    saved: "تم الحفظ", unsaved: "تغييرات غير محفوظة", preview: "معاينة الفيديو",
+    noMedia: "لا توجد وسائط لهذا المشهد", addMedia: "أضف صورة أو فيديو للمشهد",
+    scenes: "المشاهد", addScene: "إضافة مشهد", duration: "المدة بالثواني",
+    title: "عنوان المشهد", narration: "نص التعليق / السرد", caption: "النص الظاهر على الشاشة",
+    transition: "الانتقال", generate: "إنشاء سيناريو", prompt: "اكتب فكرة الفيديو بالتفصيل...",
+    language: "لغة الفيديو", languageHint: "اكتب اسم أي لغة: العربية، English، Français، 日本語...",
+    generateImage: "توليد صورة للمشهد", upload: "رفع وسائط", uploadHint: "صور أو فيديو أو صوت — حتى 35MB للملف",
+    timeline: "الخط الزمني", videoTrack: "المشاهد", voiceTrack: "التعليق الصوتي", musicTrack: "الموسيقى",
+    export: "إنتاج الفيديو", exportHint: "سيتم إنشاء ملف فيديو فعلي بواسطة FFmpeg",
+    quality: "الجودة", format: "الصيغة", startExport: "بدء الإنتاج", queued: "في قائمة الانتظار",
+    preparing: "تجهيز الملفات", rendering: "ترميز الفيديو", complete: "اكتمل الإنتاج",
+    failed: "فشل الإنتاج", download: "تنزيل الفيديو", signIn: "سجّل الدخول للبدء",
+    signInHint: "احفظ مشاريعك وارفع الوسائط وأنشئ فيديوهات قابلة للتنزيل.",
+    createFirst: "أنشئ مشروعك الأول", chooseProject: "اختر مشروعاً",
+    noProjects: "لا توجد مشاريع بعد", noScenes: "لا توجد مشاهد. أضف مشهداً أو أنشئ سيناريو.",
+    noSceneSelected: "اختر مشهداً من القائمة للبدء", uploadSuccess: "تم رفع الملف وربطه بالمشروع",
+    uploadFailed: "تعذر رفع الملف", sceneSaved: "تم حفظ المشهد", scriptReady: "تم إنشاء السيناريو وحفظ المشاهد",
+    scriptFailed: "تعذر إنشاء السيناريو", imageReady: "تم إنشاء الصورة وربطها بالمشهد",
+    imageFailed: "تعذر إنشاء الصورة", exportStarted: "أُرسلت مهمة الإنتاج إلى FFmpeg",
+    exportFailed: "تعذر بدء الإنتاج", mediaRequired: "أضف صورة أو فيديو لكل مشهد قبل الإنتاج",
+    selectScene: "اختر المشهد أولاً", projectCreated: "تم إنشاء المشروع",
+    createFailed: "تعذر إنشاء المشروع", rename: "احفظ اسم المشروع",
+    noAudio: "ارفع ملف صوتي لإضافته إلى المسار", voice: "تعليق صوتي",
+    voiceHint: "النص يُحفظ كترجمة؛ لإضافة صوت مسموع ارفع ملفاً صوتياً إلى مسار التعليق.",
+    music: "موسيقى", mute: "كتم الصوت", unmute: "إلغاء الكتم",
+    seconds: "ث", signOut: "تسجيل الخروج", status: "حالة المهمة",
+    noExport: "لا توجد عملية إنتاج بعد", generating: "جارٍ الإنشاء...",
+    uploading: "جارٍ الرفع...", addIdea: "حوّل فكرتك إلى مشاهد قابلة للتحرير",
+    studio: "استوديو المونتاج", edit: "تحرير المشهد", assetsEmpty: "لا توجد وسائط مرفوعة",
+    allChangesSaved: "كل التغييرات محفوظة على المشروع", realMediaOnly: "المعاينة والإنتاج يعتمدان على ملفاتك الفعلية، لا على مشاهد تجريبية.",
+    moveUp: "تحريك للأعلى", moveDown: "تحريك للأسفل", durationTotal: "المدة الإجمالية",
+    languageToggle: "English", loading: "جارٍ التحميل", chooseFile: "اختيار ملف"
+  },
+  en: {
+    brand: "PRO VIDEO STUDIO", tagline: "Professional video production",
+    workspace: "Workspace", projects: "Projects", assets: "Media",
+    newProject: "New project", projectName: "Project name", save: "Save changes",
+    saved: "Saved", unsaved: "Unsaved changes", preview: "Video preview",
+    noMedia: "No media for this scene", addMedia: "Add an image or video to this scene",
+    scenes: "Scenes", addScene: "Add scene", duration: "Duration in seconds",
+    title: "Scene title", narration: "Voice-over / narration", caption: "On-screen text",
+    transition: "Transition", generate: "Generate script", prompt: "Describe your video idea...",
+    language: "Video language", languageHint: "Any language: العربية, English, Français, 日本語...",
+    generateImage: "Generate scene image", upload: "Upload media", uploadHint: "Images, video or audio — up to 35MB per file",
+    timeline: "Timeline", videoTrack: "Scenes", voiceTrack: "Voice-over", musicTrack: "Music",
+    export: "Render video", exportHint: "A real video file will be rendered with FFmpeg",
+    quality: "Quality", format: "Format", startExport: "Start render", queued: "Queued",
+    preparing: "Preparing files", rendering: "Encoding video", complete: "Render complete",
+    failed: "Render failed", download: "Download video", signIn: "Sign in to begin",
+    signInHint: "Save projects, upload media and render downloadable videos.",
+    createFirst: "Create your first project", chooseProject: "Choose a project",
+    noProjects: "No projects yet", noScenes: "No scenes. Add a scene or generate a script.",
+    noSceneSelected: "Choose a scene from the list to begin", uploadSuccess: "File uploaded and linked to the project",
+    uploadFailed: "Upload failed", sceneSaved: "Scene saved", scriptReady: "Script generated and scenes saved",
+    scriptFailed: "Could not generate script", imageReady: "Image generated and linked to the scene",
+    imageFailed: "Could not generate image", exportStarted: "Render job submitted to FFmpeg",
+    exportFailed: "Could not start render", mediaRequired: "Add an image or video to every scene before rendering",
+    selectScene: "Select a scene first", projectCreated: "Project created",
+    createFailed: "Could not create project", rename: "Save project name",
+    noAudio: "Upload an audio file to add it to the timeline", voice: "Voice-over",
+    voiceHint: "Narration is saved as captions; upload an audio file to add audible voice-over.",
+    music: "Music", mute: "Mute", unmute: "Unmute", seconds: "s",
+    signOut: "Sign out", status: "Job status", noExport: "No render job yet",
+    generating: "Generating...", uploading: "Uploading...", addIdea: "Turn your idea into editable scenes",
+    studio: "Editing studio", edit: "Edit scene", assetsEmpty: "No uploaded media",
+    allChangesSaved: "All changes saved to this project", realMediaOnly: "Preview and rendering use your actual media files, not demo scenes.",
+    moveUp: "Move up", moveDown: "Move down", durationTotal: "Total duration",
+    languageToggle: "العربية", loading: "Loading", chooseFile: "Choose file"
+  }
+};
 
 export default function Home() {
-  const { user, isAuthenticated, logout } = useAuth();
-  const [activeScene, setActiveScene] = useState(1);
-  const [draggedScene, setDraggedScene] = useState<number | null>(null);
-  const [dropTarget, setDropTarget] = useState<number | null>(null);
-  const [draggedClip, setDraggedClip] = useState<number | null>(null);
-  const [selectedClipId, setSelectedClipId] = useState<number | null>(null);
-  const [selectedClipTrack, setSelectedClipTrack] = useState<"voice" | "music">("voice");
-  const [clipOffsets, setClipOffsets] = useState<Record<number, number>>({});
-  const [clipVolumes, setClipVolumes] = useState<Record<number, number>>({});
-  const [clipMuted, setClipMuted] = useState<Record<number, boolean>>({});
-  const [previousVolumes, setPreviousVolumes] = useState<Record<number, number>>({});
-  const [persistedClipIds, setPersistedClipIds] = useState<Record<number, number>>({});
-  const [creatingClipIds, setCreatingClipIds] = useState<number[]>([]);
-  const [localOrder, setLocalOrder] = useState<number[] | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [prompt, setPrompt] = useState("");
-  const [scriptLanguage, setScriptLanguage] = useState("English");
-  const [locale, setLocale] = useState<"ar" | "en">(() => {
+  const { user, isAuthenticated, loading: authLoading, logout } = useAuth();
+  const [locale, setLocale] = useState<Locale>(() => {
     try { return localStorage.getItem("pvs-locale") === "en" ? "en" : "ar"; } catch { return "ar"; }
   });
-  const tr = (ar: string, en: string) => locale === "ar" ? ar : en;
+  const t = copy[locale];
+  const [projectId, setProjectId] = useState<number | null>(null);
+  const [projectTitle, setProjectTitle] = useState("");
+  const [titleDraft, setTitleDraft] = useState("");
+  const [selectedSceneId, setSelectedSceneId] = useState<number | null>(null);
+  const [sceneDraft, setSceneDraft] = useState({ title: "", narration: "", visualText: "", durationSeconds: 12, transition: "Dissolve" });
+  const [prompt, setPrompt] = useState("");
+  const [scriptLanguage, setScriptLanguage] = useState("العربية");
+  const [quality, setQuality] = useState<"720p HD" | "1080p HD" | "4K UHD">("1080p HD");
+  const [format, setFormat] = useState<"MP4" | "MOV" | "WebM">("MP4");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<"script" | "media" | "export">("script");
+  const [collapsed, setCollapsed] = useState(false);
+  const [dragSceneId, setDragSceneId] = useState<number | null>(null);
+  const [playPreview, setPlayPreview] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadModeRef = useRef<"scene" | "audio">("scene");
+  const utils = trpc.useUtils();
+
   useEffect(() => {
-    try { localStorage.setItem("pvs-locale", locale); } catch { /* storage may be unavailable */ }
+    try { localStorage.setItem("pvs-locale", locale); } catch {}
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
   }, [locale]);
-  const [projectTitle, setProjectTitle] = useState("رحلة إلى ما وراء المألوف");
-  const [selectedProjectIdState, setSelectedProjectIdState] = useState<number | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [exportProgress, setExportProgress] = useState(0);
-  const [notice, setNotice] = useState("جاهز للمعاينة");
-  const [quality, setQuality] = useState("1080p HD");
-  const [generated, setGenerated] = useState(false);
-  const { data: savedProjects } = trpc.projects.list.useQuery(undefined, { enabled: isAuthenticated });
-  const selectedProjectId = selectedProjectIdState ?? savedProjects?.[0]?.id ?? 1;
-  const { data: savedProject } = trpc.projects.get.useQuery({ id: selectedProjectId }, { enabled: isAuthenticated });
-  const { data: storedClips } = trpc.projects.timelineClips.useQuery({ projectId: selectedProjectId }, { enabled: isAuthenticated });
-  const { data: latestExport } = trpc.projects.latestExport.useQuery({ projectId: selectedProjectId }, { enabled: isAuthenticated && exportOpen, refetchInterval: exportOpen ? 2000 : false });
-  const utils = trpc.useUtils();
-  useEffect(() => { if (savedProjects?.length && (selectedProjectIdState === null || !savedProjects.some(project => project.id === selectedProjectIdState))) setSelectedProjectIdState(savedProjects[0]!.id); }, [savedProjects, selectedProjectIdState]);
-  useEffect(() => { if (savedProject?.project?.title) setProjectTitle(savedProject.project.title); }, [savedProject?.project?.id, savedProject?.project?.title]);
-  const baseScenes = savedProject?.scenes?.length ? savedProject.scenes.map((scene, i) => ({ ...scene, id: scene.id, color: demoScenes[i % demoScenes.length].color })) : demoScenes;
-  const voiceClips = storedClips ? storedClips.filter(clip => clip.track === "voice") : [{ id: 101, name: "تعليق صوتي — المسودة الأولى", startSeconds: 0, durationSeconds: 42, volume: 85, muted: 0 }];
-  const musicClips = storedClips ? storedClips.filter(clip => clip.track === "music") : [{ id: 102, name: "Horizon / Ambient", startSeconds: 18, durationSeconds: 120, volume: 55, muted: 0 }];
-  const scenes = localOrder ? localOrder.map(id => baseScenes.find(scene => scene.id === id)).filter(Boolean) as typeof baseScenes : baseScenes;
-  const currentScene = scenes.find(s => s.id === activeScene) ?? scenes[0];
-  const totalDuration = useMemo(() => scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0), [scenes]);
-  const formattedDuration = `${Math.floor(totalDuration / 60)}:${String(totalDuration % 60).padStart(2, "0")}`;
-  const createProject = trpc.projects.create.useMutation({ onSuccess: (projectId) => { setSelectedProjectIdState(projectId); setProjectTitle("مشروع جديد"); setLocalOrder(null); void utils.projects.list.invalidate(); void utils.projects.get.invalidate({ id: projectId }); toast.success("تم إنشاء المشروع والانتقال إليه"); }, onError: () => toast.error("تعذر إنشاء المشروع") });
-  const updateProject = trpc.projects.update.useMutation({ onSuccess: () => { void utils.projects.list.invalidate(); void utils.projects.get.invalidate({ id: selectedProjectId }); toast.success("تم حفظ اسم المشروع"); }, onError: () => toast.error("تعذر حفظ اسم المشروع") });
-  const addScene = trpc.projects.addScene.useMutation({ onSuccess: () => { setLocalOrder(null); toast.success("تمت إضافة المشهد"); } });
-  const reorderScenes = trpc.projects.reorderScenes.useMutation({ onSuccess: () => toast.success("تم حفظ ترتيب المشاهد") , onError: () => toast.error("تعذر حفظ الترتيب") });
-  const updateTimelineClip = trpc.projects.updateTimelineClip.useMutation({ onSuccess: () => toast.success("تم حفظ مزامنة المسار") });
-  const createTimelineClip = trpc.projects.createTimelineClip.useMutation({ onSuccess: (clipId, variables) => { const fallbackId = variables.track === "voice" ? 101 : 102; setPersistedClipIds(current => ({ ...current, [fallbackId]: clipId })); setCreatingClipIds(current => current.filter(id => id !== fallbackId)); toast.success("تم حفظ المقطع في المسار"); void utils.projects.timelineClips.invalidate(); }, onError: (_error, variables) => { const fallbackId = variables.track === "voice" ? 101 : 102; setCreatingClipIds(current => current.filter(id => id !== fallbackId)); toast.error("تعذر حفظ المقطع"); } });
-  const requestExport = trpc.projects.requestExport.useMutation({ onSuccess: () => { toast.success("أُضيفت مهمة التصدير إلى قائمة المعالجة"); void utils.projects.latestExport.invalidate({ projectId: selectedProjectId }); }, onError: () => toast.error("تعذر إنشاء مهمة التصدير") });
-  const uploadAsset = trpc.projects.uploadAsset.useMutation({ onSuccess: () => toast.success("تم حفظ الوسيط وربطه بالمشروع"), onError: () => toast.error("تعذر رفع الملف") });
-  const fileInput = useRef<HTMLInputElement>(null);
-  const generateScript = trpc.projects.generateScript.useMutation({ onSuccess: (result) => { setGenerated(true); result.scenes?.slice(0, 24).forEach((scene: { title: string; durationSeconds: number; narration: string; visualText: string; transition: string }) => addScene.mutate({ projectId: selectedProjectId, title: scene.title, durationSeconds: scene.durationSeconds, narration: scene.narration, visualText: scene.visualText, transition: scene.transition })); toast.success("تم إعداد مخطط السيناريو وحفظ المشاهد"); }, onError: () => toast.error("سجّل الدخول لتفعيل التوليد الذكي") });
-  const generateImage = trpc.projects.generateImage.useMutation({ onSuccess: () => toast.success("تم إنشاء لوحة بصرية جديدة"), onError: () => toast.error("سجّل الدخول لتفعيل توليد الصور") });
 
-  const handleGenerate = () => {
-    if (!prompt.trim()) { toast.info("اكتب وصفاً قصيراً لفكرة الفيديو أولاً"); return; }
-    if (!isAuthenticated) { toast.info("سجّل الدخول لحفظ السيناريو وتوليده"); return; }
-    generateScript.mutate({ projectId: selectedProjectId, prompt, tone: "سينمائي تحليلي", scriptLanguage: scriptLanguage.trim() || "English" });
+  const projectsQuery = trpc.projects.list.useQuery(undefined, { enabled: isAuthenticated, retry: false });
+  useEffect(() => {
+    if (projectsQuery.data?.length && (!projectId || !projectsQuery.data.some(p => p.id === projectId))) {
+      setProjectId(projectsQuery.data[0]!.id);
+    }
+  }, [projectsQuery.data, projectId]);
+
+  const projectQuery = trpc.projects.get.useQuery({ id: projectId ?? 0 }, { enabled: isAuthenticated && projectId !== null });
+  const clipsQuery = trpc.projects.timelineClips.useQuery({ projectId: projectId ?? 0 }, { enabled: isAuthenticated && projectId !== null });
+  const exportQuery = trpc.projects.latestExport.useQuery({ projectId: projectId ?? 0 }, {
+    enabled: isAuthenticated && projectId !== null && exportOpen,
+    refetchInterval: exportOpen ? 2500 : false
+  });
+
+  const project = projectQuery.data?.project;
+  const scenes = projectQuery.data?.scenes ?? [];
+  const assets = projectQuery.data?.assets ?? [];
+  const selectedScene = scenes.find(s => s.id === selectedSceneId) ?? scenes[0] ?? null;
+  const durationTotal = useMemo(() => scenes.reduce((sum, s) => sum + s.durationSeconds, 0), [scenes]);
+  const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const sceneAssets = (sceneId: number) => assets.filter(a => a.sceneId === sceneId);
+  const mediaForScene = selectedScene ? (selectedScene.imageUrl
+    ? { url: selectedScene.imageUrl, kind: "image" as const }
+    : (() => {
+        const exact = sceneAssets(selectedScene.id).find(a => a.kind === "video" || a.kind === "image");
+        const shared = assets.find(a => a.sceneId === null && (a.kind === "video" || a.kind === "image"));
+        const asset = exact ?? shared;
+        return asset ? { url: asset.url, kind: asset.kind as "image" | "video" } : null;
+      })()) : null;
+
+  useEffect(() => {
+    if (project?.title) { setProjectTitle(project.title); setTitleDraft(project.title); }
+  }, [project?.id, project?.title]);
+  useEffect(() => {
+    if (selectedScene) setSceneDraft({
+      title: selectedScene.title,
+      narration: selectedScene.narration ?? "",
+      visualText: selectedScene.visualText ?? "",
+      durationSeconds: selectedScene.durationSeconds,
+      transition: selectedScene.transition ?? "Dissolve"
+    });
+  }, [selectedScene?.id, selectedScene?.title, selectedScene?.narration, selectedScene?.visualText, selectedScene?.durationSeconds, selectedScene?.transition]);
+
+  const createProject = trpc.projects.create.useMutation({
+    onSuccess: async (id) => {
+      setProjectId(id);
+      await utils.projects.list.invalidate();
+      await utils.projects.get.invalidate({ id });
+      toast.success(t.projectCreated);
+    },
+    onError: () => toast.error(t.createFailed)
+  });
+  const renameProject = trpc.projects.update.useMutation({
+    onSuccess: async () => { await utils.projects.list.invalidate(); await utils.projects.get.invalidate({ id: projectId! }); toast.success(t.saved); },
+    onError: () => toast.error(t.createFailed)
+  });
+  const addScene = trpc.projects.addScene.useMutation({
+    onSuccess: async () => { await utils.projects.get.invalidate({ id: projectId! }); toast.success(t.sceneSaved); },
+    onError: () => toast.error(t.sceneSaved)
+  });
+  const updateScene = trpc.projects.updateScene.useMutation({
+    onSuccess: async () => { await utils.projects.get.invalidate({ id: projectId! }); toast.success(t.sceneSaved); },
+    onError: () => toast.error(t.sceneSaved)
+  });
+  const reorderScenes = trpc.projects.reorderScenes.useMutation({
+    onSuccess: async () => { await utils.projects.get.invalidate({ id: projectId! }); },
+    onError: () => toast.error(t.sceneSaved)
+  });
+  const generateScript = trpc.projects.generateScript.useMutation();
+  const generateImage = trpc.projects.generateImage.useMutation({
+    onSuccess: async () => { await utils.projects.get.invalidate({ id: projectId! }); toast.success(t.imageReady); },
+    onError: (error) => toast.error(error.message || t.imageFailed)
+  });
+  const uploadAsset = trpc.projects.uploadAsset.useMutation();
+  const createClip = trpc.projects.createTimelineClip.useMutation({
+    onSuccess: async () => { await utils.projects.timelineClips.invalidate({ projectId: projectId! }); }
+  });
+  const updateClip = trpc.projects.updateTimelineClip.useMutation({
+    onSuccess: async () => { await utils.projects.timelineClips.invalidate({ projectId: projectId! }); }
+  });
+  const requestExport = trpc.projects.requestExport.useMutation({
+    onSuccess: async () => { toast.success(t.exportStarted); await utils.projects.latestExport.invalidate({ projectId: projectId! }); setExportOpen(true); },
+    onError: (error) => toast.error(error.message || t.exportFailed)
+  });
+
+  const handleCreateProject = () => createProject.mutate({ title: locale === "ar" ? "مشروع فيديو جديد" : "New video project", description: "Video production project" });
+  const saveScene = () => {
+    if (!selectedScene || !projectId) return;
+    updateScene.mutate({ projectId, sceneId: selectedScene.id, ...sceneDraft, durationSeconds: Math.max(1, Math.min(5400, Number(sceneDraft.durationSeconds) || 1)) });
   };
-
+  const handleGenerateScript = async () => {
+    if (!projectId) return;
+    if (prompt.trim().length < 10) { toast.info(locale === "ar" ? "اكتب وصفاً أطول للفكرة (10 أحرف على الأقل)" : "Please describe your idea in at least 10 characters"); return; }
+    try {
+      const result = await generateScript.mutateAsync({ projectId, prompt, tone: "Cinematic documentary", scriptLanguage: scriptLanguage.trim() || "العربية" });
+      const generated = (result as { title?: string; scenes?: Array<{ title: string; durationSeconds: number; narration: string; visualText: string; transition: string }> }).scenes ?? [];
+      if (!generated.length) throw new Error("The script provider returned no scenes");
+      for (let index = 0; index < Math.min(generated.length, scenes.length); index += 1) {
+        const scene = generated[index]!;
+        await updateScene.mutateAsync({ projectId, sceneId: scenes[index]!.id, title: scene.title, durationSeconds: scene.durationSeconds, narration: scene.narration, visualText: scene.visualText, transition: scene.transition });
+      }
+      for (const scene of generated.slice(scenes.length, 24)) {
+        await addScene.mutateAsync({ projectId, title: scene.title, durationSeconds: scene.durationSeconds, narration: scene.narration, visualText: scene.visualText, transition: scene.transition });
+      }
+      if (result.title) await renameProject.mutateAsync({ id: projectId, title: result.title.slice(0, 255) });
+      await utils.projects.get.invalidate({ id: projectId });
+      toast.success(t.scriptReady);
+    } catch (error) { toast.error(error instanceof Error ? error.message : t.scriptFailed); }
+  };
+  const handleGenerateImage = () => {
+    if (!selectedScene || !projectId) { toast.info(t.selectScene); return; }
+    const imagePrompt = [sceneDraft.title, sceneDraft.visualText, sceneDraft.narration, "cinematic film still, high detail, widescreen composition"].filter(Boolean).join(". ");
+    generateImage.mutate({ projectId, sceneId: selectedScene.id, prompt: imagePrompt });
+  };
+  const handleFileUpload = async (file?: File) => {
+    if (!file || !projectId) return;
+    if (file.size > 35 * 1024 * 1024) { toast.error("35MB maximum file size"); return; }
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read file"));
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Invalid file data"));
+        reader.readAsDataURL(file);
+      });
+      const uploaded = await uploadAsset.mutateAsync({
+        projectId,
+        ...(uploadModeRef.current === "scene" && selectedScene ? { sceneId: selectedScene.id } : {}),
+        name: file.name,
+        mimeType: file.type || "application/octet-stream",
+        dataBase64: data
+      });
+      if (file.type.startsWith("audio/")) {
+        const durationSeconds = await new Promise<number>(resolve => {
+          const objectUrl = URL.createObjectURL(file);
+          const audio = new Audio();
+          audio.preload = "metadata";
+          audio.onloadedmetadata = () => { const duration = Math.ceil(audio.duration); URL.revokeObjectURL(objectUrl); resolve(Number.isFinite(duration) && duration > 0 ? duration : 30); };
+          audio.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(30); };
+          audio.src = objectUrl;
+        });
+        await createClip.mutateAsync({
+          projectId, track: uploadModeRef.current === "audio" ? "music" : "voice",
+          name: file.name, startSeconds: 0, durationSeconds, volume: 85, assetUrl: uploaded.url
+        });
+      }
+      await utils.projects.get.invalidate({ id: projectId });
+      toast.success(t.uploadSuccess);
+    } catch (error) { toast.error(error instanceof Error ? error.message : t.uploadFailed); }
+  };
   const handleExport = () => {
-    setExportOpen(true); setNotice(isAuthenticated ? "إرسال مهمة التصدير إلى المعالجة" : "سجّل الدخول لإنشاء مهمة تصدير"); setExportProgress(0);
-    if (isAuthenticated) requestExport.mutate({ projectId: selectedProjectId, quality: quality as "720p HD" | "4K UHD", format: "MP4" });
+    if (!projectId || !scenes.length) { toast.info(t.noScenes); return; }
+    const missing = scenes.filter(scene => !scene.imageUrl && !assets.some(a => a.sceneId === scene.id && (a.kind === "image" || a.kind === "video")) && !assets.some(a => a.sceneId === null && (a.kind === "image" || a.kind === "video")));
+    if (missing.length) { toast.error(t.mediaRequired); setSelectedSceneId(missing[0]!.id); setActivePanel("media"); return; }
+    requestExport.mutate({ projectId, quality, format });
   };
 
-  useEffect(() => { if (!latestExport) return; setExportProgress(Math.max(0, Math.min(100, latestExport.progress ?? 0))); const messages: Record<string, string> = { queued: "المهمة في قائمة الانتظار", preparing: "جاري تجهيز ملفات المشروع", rendering: "جاري ترميز الفيديو", complete: "اكتمل التصدير", failed: "فشل التصدير" }; setNotice(messages[latestExport.status] ?? "حالة التصدير غير معروفة"); }, [latestExport]);
-
-  const handleDrop = (targetId: number) => {
-    if (draggedScene === null || draggedScene === targetId) return;
-    const next = scenes.map(scene => scene.id);
-    const from = next.indexOf(draggedScene); const to = next.indexOf(targetId);
+  const statusLabel = (status?: string | null) => {
+    if (status === "queued") return t.queued;
+    if (status === "preparing") return t.preparing;
+    if (status === "rendering") return t.rendering;
+    if (status === "complete") return t.complete;
+    if (status === "failed") return t.failed;
+    return t.noExport;
+  };
+  const handleReorder = (targetId: number) => {
+    if (!projectId || dragSceneId === null || dragSceneId === targetId) return;
+    const ids = scenes.map(s => s.id);
+    const from = ids.indexOf(dragSceneId), to = ids.indexOf(targetId);
     if (from < 0 || to < 0) return;
-    next.splice(from, 1); next.splice(to, 0, draggedScene); setLocalOrder(next); setDraggedScene(null); setDropTarget(null);
-    if (isAuthenticated && savedProject?.project.id) reorderScenes.mutate({ projectId: savedProject.project.id, sceneIds: next });
+    ids.splice(from, 1); ids.splice(to, 0, dragSceneId);
+    setDragSceneId(null);
+    reorderScenes.mutate({ projectId, sceneIds: ids });
   };
-
-  const handleClipDrop = (clipId: number, seconds: number, track: "voice" | "music" = "voice") => {
-    const startSeconds = Math.max(0, Math.round(seconds)); setClipOffsets(current => ({ ...current, [clipId]: startSeconds })); setDraggedClip(null);
-    if (!isAuthenticated) return;
-    if (clipId > 100) createTimelineClip.mutate({ projectId: selectedProjectId, track, name: track === "voice" ? "تعليق صوتي — المسودة الأولى" : "Horizon / Ambient", startSeconds, durationSeconds: track === "voice" ? 42 : 120, volume: track === "voice" ? 85 : 55 });
-    else updateTimelineClip.mutate({ projectId: selectedProjectId, clipId, startSeconds });
+  const startUpload = (mode: "scene" | "audio") => {
+    uploadModeRef.current = mode;
+    fileRef.current?.click();
   };
-  const handleTrackDrop = (event: DragEvent<HTMLDivElement>, track: "voice" | "music") => { event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); const seconds = Math.max(0, (event.clientX - bounds.left) / 2); if (draggedClip !== null) handleClipDrop(draggedClip, seconds, track); };
-  const handleVolumeChange = (clipId: number, value: number, track: "voice" | "music") => { const volume = Math.max(0, Math.min(100, Math.round(value))); setClipVolumes(current => ({ ...current, [clipId]: volume })); if (!isAuthenticated) return; const savedId = persistedClipIds[clipId] ?? (clipId <= 100 ? clipId : undefined); if (savedId) updateTimelineClip.mutate({ projectId: selectedProjectId, clipId: savedId, volume }); else if (!creatingClipIds.includes(clipId)) { setCreatingClipIds(current => [...current, clipId]); createTimelineClip.mutate({ projectId: selectedProjectId, track, name: track === "voice" ? "تعليق صوتي — المسودة الأولى" : "Horizon / Ambient", startSeconds: clipOffsets[clipId] ?? (track === "voice" ? 0 : 18), durationSeconds: track === "voice" ? 42 : 120, volume }); } };
-  const handleMuteToggle = (clipId: number, track: "voice" | "music", currentVolume: number) => { const muted = !(clipMuted[clipId] ?? false); const restoredVolume = previousVolumes[clipId] ?? currentVolume; const nextVolume = muted ? 0 : restoredVolume; if (muted) setPreviousVolumes(current => ({ ...current, [clipId]: currentVolume })); setClipMuted(current => ({ ...current, [clipId]: muted })); setClipVolumes(current => ({ ...current, [clipId]: nextVolume })); if (!isAuthenticated) return; const savedId = persistedClipIds[clipId] ?? (clipId <= 100 ? clipId : undefined); if (savedId) updateTimelineClip.mutate({ projectId: selectedProjectId, clipId: savedId, muted, volume: nextVolume }); else if (!creatingClipIds.includes(clipId)) { setCreatingClipIds(current => [...current, clipId]); createTimelineClip.mutate({ projectId: selectedProjectId, track, name: track === "voice" ? "تعليق صوتي — المسودة الأولى" : "Horizon / Ambient", startSeconds: clipOffsets[clipId] ?? (track === "voice" ? 0 : 18), durationSeconds: track === "voice" ? 42 : 120, volume: nextVolume, muted }); } };
+  const durationLabel = formatTime(durationTotal);
 
-  useEffect(() => { const hasSelectedClip = selectedClipId !== null && [...voiceClips, ...musicClips].some(clip => clip.id === selectedClipId); if (!hasSelectedClip && selectedClipId !== null) setSelectedClipId(null); }, [storedClips, selectedClipId]);
-  useEffect(() => { const onKeyDown = (event: KeyboardEvent) => { if (shouldTogglePreview(event.key, event.target)) { event.preventDefault(); setIsPlaying(value => !value); return; } if (selectedClipId === null || !shouldToggleMute(event.key, selectedClipId, event.target)) return; const selectedStoredClip = storedClips?.find(clip => clip.id === selectedClipId); const currentVolume = clipVolumes[selectedClipId] ?? selectedStoredClip?.volume; if (currentVolume === undefined) return; event.preventDefault(); handleMuteToggle(selectedClipId, selectedClipTrack, currentVolume); }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown); }, [selectedClipId, selectedClipTrack, clipVolumes, storedClips, persistedClipIds, creatingClipIds, isAuthenticated, selectedProjectId]);
+  if (!isAuthenticated) {
+    return <div className="pvs-login" dir={locale === "ar" ? "rtl" : "ltr"}>
+      <button className="pvs-locale" onClick={() => setLocale(locale === "ar" ? "en" : "ar")}><Languages size={16}/>{t.languageToggle}</button>
+      <div className="pvs-login-card">
+        <div className="pvs-logo"><Clapperboard size={24}/></div>
+        <p className="pvs-kicker">{t.brand}</p><h1>{t.signIn}</h1><p>{t.signInHint}</p>
+        <button className="pvs-primary" onClick={() => startLogin()}>{t.signIn}</button>
+      </div>
+    </div>;
+  }
 
-  const handleFile = (file?: File) => {
-    if (!file || !isAuthenticated) { toast.info("سجّل الدخول لرفع ملفات المشروع"); return; }
-    // Base64 adds roughly 33% to the request size; keep the JSON body below the 50MB parser limit.
-    if (file.size > 35 * 1024 * 1024) { toast.error("الحد الحالي للملف الواحد 35MB لتفادي فشل الرفع"); return; }
-    const reader = new FileReader();
-    reader.onerror = () => toast.error("تعذرت قراءة الملف من الجهاز");
-    reader.onload = () => { if (typeof reader.result === "string") uploadAsset.mutate({ projectId: selectedProjectId, name: file.name, mimeType: file.type || "application/octet-stream", dataBase64: reader.result }); else toast.error("تعذر تجهيز الملف للرفع"); };
-    reader.readAsDataURL(file);
-  };
-
-  return <div dir={locale === "ar" ? "rtl" : "ltr"} className="studio-shell min-h-screen bg-[#f7fbfc] text-slate-900">
-    <header className="topbar flex h-20 items-center justify-between border-b border-slate-200/80 bg-white/90 px-6 backdrop-blur-xl">
-      <div className="flex items-center gap-4"><div className="brand-mark"><Film size={21}/></div><div><p className="text-lg font-black tracking-tight">استوديو <span className="text-cyan-600">مدار</span></p><p className="text-[11px] font-bold text-slate-400">{tr("إنتاج بصري بذكاء واضح", "Intelligent visual production")}</p></div></div>
-      <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 p-1 md:flex"><button className="nav-pill active"><LayoutDashboard size={15}/> {tr("مساحة العمل", "Workspace")}</button><button className="nav-pill"><FolderOpen size={15}/> {tr("مشاريعي", "My projects")}</button><button className="nav-pill"><Layers3 size={15}/> {tr("الأصول", "Assets")}</button></div>
-      <div className="flex items-center gap-3"><button type="button" onClick={() => setLocale(locale === "ar" ? "en" : "ar")} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-700 hover:border-cyan-300" aria-label={locale === "ar" ? "Switch interface language" : "تغيير لغة الواجهة"}>{locale === "ar" ? "EN" : "العربية"}</button><Badge className="hidden border-cyan-200 bg-cyan-50 text-cyan-700 sm:flex"><span className="status-dot"/> {tr("مساحة تخزين 72%", "Storage 72%")}</Badge>{isAuthenticated ? <button onClick={() => logout()} className="avatar">{user?.name?.slice(0,1) ?? "م"}</button> : <Button onClick={() => startLogin()} variant="outline" className="rounded-xl">{tr("تسجيل الدخول", "Sign in")}</Button>}</div>
+  return <div className="pvs-app" dir={locale === "ar" ? "rtl" : "ltr"}>
+    <header className="pvs-topbar">
+      <div className="pvs-brand"><div className="pvs-logo"><Clapperboard size={19}/></div><div><strong>{t.brand}</strong><small>{t.tagline}</small></div></div>
+      <div className="pvs-project-select">
+        <FolderPlus size={16}/>
+        <select aria-label={t.chooseProject} value={projectId ?? ""} onChange={e => { setProjectId(Number(e.target.value)); setSelectedSceneId(null); }}>
+          {projectsQuery.data?.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+        <button className="pvs-icon-btn" onClick={handleCreateProject} title={t.newProject}><Plus size={17}/></button>
+      </div>
+      <div className="pvs-top-actions">
+        <button className="pvs-icon-btn" onClick={() => setLocale(locale === "ar" ? "en" : "ar")} title={t.languageToggle}><Languages size={17}/><span>{t.languageToggle}</span></button>
+        <span className="pvs-user">{user?.name ?? user?.email ?? "Creator"}</span>
+        <button className="pvs-icon-btn" onClick={() => void logout()} title={t.signOut}><LogOut size={17}/></button>
+      </div>
     </header>
 
-    <main className="mx-auto grid max-w-[1500px] grid-cols-1 gap-6 p-5 lg:grid-cols-[250px_minmax(0,1fr)_330px]">
-      <aside className="order-2 space-y-5 lg:order-1"><div className="section-label">{tr("المشروع الحالي", "Current project")}</div><div className="project-card"><div className="project-thumb"><div className="thumb-orbit"/><Film size={22}/><span>{tr("قيد التحرير", "In progress")}</span></div><div className="mt-3 flex items-start justify-between"><div><h2 className="font-black">{projectTitle}</h2><p className="text-xs text-slate-400">{tr("آخر تعديل منذ 8 دقائق", "Last edited 8 minutes ago")}</p></div><MoreHorizontal size={18} className="text-slate-400"/></div></div><Button onClick={() => createProject.mutate({ title: "مشروع جديد", description: "فكرة جديدة لفيديو طويل" })} className="w-full rounded-xl bg-slate-900 py-6 font-black hover:bg-cyan-700"><Plus size={17}/> مشروع جديد</Button><div className="section-label mt-8">{tr("أدوات الإنتاج", "Production tools")}</div><div className="space-y-1">{([[Sparkles,"توليد بالذكاء الاصطناعي"],[Scissors,"قص وترتيب المشاهد"],[Mic2,"التعليق الصوتي"],[Music2,"الموسيقى والمؤثرات"],[Type,"النصوص والترجمة"]] as const).map(([Icon, label], i) => <button key={i} onClick={() => setNotice(`${label} — اختر مشهداً للبدء`)} className="tool-row"><Icon size={17}/><span>{label}</span><ChevronLeft size={14} className="mr-auto text-slate-300"/></button>)}</div><div className="mt-7 rounded-2xl bg-slate-900 p-4 text-white"><div className="flex items-center justify-between"><span className="text-xs text-slate-400">{tr("مدة المشروع", "Project duration")}</span><Clock3 size={16} className="text-cyan-300"/></div><p className="mt-2 text-2xl font-black">{Math.max(1, Math.ceil(totalDuration / 60))} <span className="text-sm font-bold text-slate-400">{tr("دقيقة", "min")}</span></p><Progress value={42} className="mt-3 h-1.5 bg-slate-700"/><p className="mt-2 text-[11px] text-slate-400">{formattedDuration} مستخدمة من المسار</p></div></aside>
+    {projectsQuery.isLoading || (projectId !== null && projectQuery.isLoading) ? <div className="pvs-loading"><Loader2 className="spin" size={24}/>{t.loading}</div> :
+    !projectsQuery.data?.length || projectId === null ? <div className="pvs-empty-project"><div className="pvs-logo"><Film size={28}/></div><h1>{t.noProjects}</h1><button className="pvs-primary" onClick={handleCreateProject}><Plus size={17}/>{t.createFirst}</button></div> :
+    <main className={`pvs-layout ${collapsed ? "is-collapsed" : ""}`}>
+      <aside className="pvs-sidebar">
+        <button className="pvs-collapse" onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17}/> : <PanelLeftClose size={17}/>}</button>
+        <div className="pvs-nav-label">{t.workspace}</div>
+        <button className={`pvs-nav-item ${activePanel === "script" ? "active" : ""}`} onClick={() => setActivePanel("script")}><WandSparkles size={17}/><span>{t.generate}</span></button>
+        <button className={`pvs-nav-item ${activePanel === "media" ? "active" : ""}`} onClick={() => setActivePanel("media")}><Layers3 size={17}/><span>{t.assets}</span></button>
+        <button className={`pvs-nav-item ${activePanel === "export" ? "active" : ""}`} onClick={() => setActivePanel("export")}><MonitorPlay size={17}/><span>{t.export}</span></button>
+        <div className="pvs-sidebar-bottom"><span>{t.durationTotal}</span><strong>{durationLabel}</strong><small>{scenes.length} {t.scenes}</small></div>
+      </aside>
 
-      <section className="order-1 min-w-0 lg:order-2"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">{tr("مساحة العمل / مشروع طويل", "Workspace / Long-form project")}</p><div className="mt-1 flex items-center gap-3"><Input value={projectTitle} onChange={e => setProjectTitle(e.target.value)} className="h-10 w-[280px] border-0 bg-transparent px-0 text-2xl font-black shadow-none focus-visible:ring-0"/><Badge variant="outline" className={projectTitle.trim() === savedProject?.project?.title ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}>{projectTitle.trim() === savedProject?.project?.title ? "محفوظ" : "غير محفوظ"}</Badge></div></div><div className="flex gap-2"><Button variant="outline" disabled={!isAuthenticated || updateProject.isPending || !projectTitle.trim() || projectTitle.trim() === savedProject?.project?.title} onClick={() => updateProject.mutate({ id: selectedProjectId, title: projectTitle.trim() })} className="rounded-xl"><CheckCircle2 size={16}/> {updateProject.isPending ? "جاري الحفظ..." : "حفظ"}</Button><Button onClick={handleExport} className="rounded-xl bg-cyan-600 font-black shadow-lg shadow-cyan-500/20 hover:bg-cyan-700"><Download size={16}/> {tr("تصدير الفيديو", "Export video")}</Button></div></div>
-        <div className="preview-card relative overflow-hidden"><div className="preview-grid"/><div className={`preview-art bg-gradient-to-br ${currentScene.color}`}><div className="art-glow"/><div className="art-lines"/><div className="relative z-10 max-w-[460px] text-center"><p className="mb-3 text-xs font-black uppercase tracking-[.35em] text-white/70">{tr("المشهد", "Scene")} {String(activeScene).padStart(2,"0")} / 24</p><h1 className="text-4xl font-black leading-tight text-white md:text-6xl">{currentScene.visualText}</h1><p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-white/80">{currentScene.narration}</p></div></div><div className="preview-controls"><button onClick={() => setIsPlaying(v => !v)} aria-label={isPlaying ? "إيقاف معاينة الفيديو" : "تشغيل معاينة الفيديو"} aria-keyshortcuts="Space" className="play-button">{isPlaying ? <Pause size={18}/> : <Play size={18}/>}</button><div className="timeline-mini"><span>00:00</span><div className="timeline-track"><div className="timeline-fill"/></div><span>{formattedDuration}</span></div><button onClick={() => setNotice("إعدادات المعاينة") } className="control-icon"><Settings2 size={17}/></button></div></div>
-        <div className="mt-5 flex items-center justify-between"><div><p className="section-label">{tr("خط زمني متعدد المسارات", "Multitrack timeline")}</p><p className="text-xs text-slate-400">اسحب المشاهد لترتيب الإيقاع السردي · حدّد مقطعًا واضغط M للكتم · اضغط Space للتشغيل والإيقاف</p></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => { if (isAuthenticated) addScene.mutate({ projectId: selectedProjectId, title: "مشهد جديد", durationSeconds: 20, narration: "أضف التعليق الصوتي لهذا المشهد.", visualText: "عنوان المشهد", transition: "Dissolve" }); else setNotice("سجّل الدخول لحفظ المشهد الجديد"); }} className="rounded-lg"><Plus size={15}/> {tr("إضافة مشهد", "Add scene")}</Button><input ref={fileInput} type="file" className="hidden" accept="image/*,video/*,audio/*" onChange={e => handleFile(e.target.files?.[0])}/><Button size="sm" variant="outline" onClick={() => fileInput.current?.click()} className="rounded-lg"><Upload size={15}/> {tr("رفع وسائط", "Upload media")}</Button></div></div>
-        <div className="timeline-panel mt-3"><div className="track-labels"><span>{tr("المشاهد", "Scenes")}</span><span>{tr("التعليق الصوتي", "Voice-over")}</span><span>{tr("الموسيقى", "Music")}</span></div><div className="track-area"><div className="ruler"><span>00:00</span><span>00:15</span><span>00:30</span><span>00:45</span><span>01:00</span><span>01:15</span></div><div className="clip-row">{scenes.map(scene => <button key={scene.id} draggable onDragStart={() => { setDraggedScene(scene.id); setDropTarget(null); }} onDragOver={e => { e.preventDefault(); setDropTarget(scene.id); }} onDragLeave={() => setDropTarget(null)} onDrop={() => handleDrop(scene.id)} onKeyDown={e => { if ((e.key === "Enter" || e.key === " ") && draggedScene === null) { e.preventDefault(); setDraggedScene(scene.id); setNotice("اختر المشهد الهدف ثم اضغط Enter للإسقاط"); } else if ((e.key === "Enter" || e.key === " ") && draggedScene !== null) { e.preventDefault(); handleDrop(scene.id); } }} onClick={() => setActiveScene(scene.id)} className={`clip cursor-grab ${activeScene === scene.id ? "selected" : ""} ${dropTarget === scene.id ? "drop-target" : ""}`} style={{ width: `${scene.durationSeconds * 2.4 + 62}px` }}><span className="clip-index">{String(scene.id).padStart(2,"0")}</span><span className="truncate text-[11px] font-black">{scene.title}</span><span className="text-[10px] text-slate-400">{scene.durationSeconds}s</span></button>)}</div><div className="audio-row" onDragOver={e => e.preventDefault()} onDrop={e => handleTrackDrop(e, "voice")}><div className="waveform">{Array.from({length: 82}).map((_,i) => <i key={i} style={{height: `${18 + ((i*17)%25)}%`}}/>)}</div>{voiceClips.map(clip => <button key={clip.id} draggable onDragStart={() => setDraggedClip(clip.id)} onDragOver={e => e.preventDefault()} onDrop={() => handleClipDrop(clip.id, (clipOffsets[clip.id] ?? clip.startSeconds) + 5, "voice")} onClick={() => { setSelectedClipId(clip.id); setSelectedClipTrack("voice"); setClipVolumes(current => ({ ...current, [clip.id]: current[clip.id] ?? clip.volume })); }} aria-keyshortcuts="M" className={`audio-clip ${selectedClipId === clip.id ? "selected-audio" : ""} ${draggedClip === clip.id ? "dragging" : ""}`} style={{ transform: `translateX(${(clipOffsets[clip.id] ?? clip.startSeconds) * 2}px)` }}><Mic2 size={13}/>{clip.name}<span>{(clipMuted[clip.id] ? 0 : clipVolumes[clip.id] ?? clip.volume)}%</span><span className="sr-only">اضغط M لكتم هذا المقطع أو إلغاء كتمه</span><button type="button" aria-label={clipMuted[clip.id] ? "إلغاء كتم التعليق الصوتي" : "كتم التعليق الصوتي"} className="mute-button" onClick={e => { e.stopPropagation(); handleMuteToggle(clip.id, "voice", clipVolumes[clip.id] ?? clip.volume); }} onPointerDown={e => e.stopPropagation()}>{clipMuted[clip.id] ? <VolumeX size={12}/> : <Volume2 size={12}/>}</button><input aria-label="مستوى صوت التعليق الصوتي" type="range" min="0" max="100" value={clipVolumes[clip.id] ?? clip.volume} onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onChange={e => handleVolumeChange(clip.id, Number(e.target.value), "voice")} /></button>)}</div><div className="music-row" onDragOver={e => e.preventDefault()} onDrop={e => handleTrackDrop(e, "music")}>{musicClips.map(clip => <button key={clip.id} draggable onDragStart={() => setDraggedClip(clip.id)} onDragOver={e => e.preventDefault()} onDrop={() => handleClipDrop(clip.id, (clipOffsets[clip.id] ?? clip.startSeconds) + 5, "music")} onClick={() => { setSelectedClipId(clip.id); setSelectedClipTrack("music"); setClipVolumes(current => ({ ...current, [clip.id]: current[clip.id] ?? clip.volume })); }} aria-keyshortcuts="M" className={`music-chip selected-track-${selectedClipTrack} ${selectedClipId === clip.id ? "selected-audio" : ""} draggable-chip ${draggedClip === clip.id ? "dragging" : ""}`} style={{ transform: `translateX(${(clipOffsets[clip.id] ?? clip.startSeconds) * 2}px)` }}><Music2 size={13}/> موسيقى — {clip.name} <span>{(clipMuted[clip.id] ? 0 : clipVolumes[clip.id] ?? clip.volume)}% · اسحب للمزامنة</span><span className="sr-only">اضغط M لكتم هذا المقطع أو إلغاء كتمه</span><button type="button" aria-label={clipMuted[clip.id] ? "إلغاء كتم الموسيقى" : "كتم الموسيقى"} className="mute-button" onClick={e => { e.stopPropagation(); handleMuteToggle(clip.id, "music", clipVolumes[clip.id] ?? clip.volume); }} onPointerDown={e => e.stopPropagation()}>{clipMuted[clip.id] ? <VolumeX size={12}/> : <Volume2 size={12}/>}</button><input aria-label="مستوى صوت الموسيقى" type="range" min="0" max="100" value={clipVolumes[clip.id] ?? clip.volume} onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onChange={e => handleVolumeChange(clip.id, Number(e.target.value), "music")} /></button>)}</div></div></div>
+      <section className="pvs-editor">
+        <div className="pvs-editor-heading">
+          <div className="pvs-title-wrap"><span className="pvs-kicker">{t.studio}</span><input aria-label={t.projectName} value={titleDraft} onChange={e => setTitleDraft(e.target.value)} /></div>
+          <div className="pvs-heading-actions">
+            <button className="pvs-secondary" disabled={!titleDraft.trim() || titleDraft === project?.title || renameProject.isPending} onClick={() => renameProject.mutate({ id: projectId, title: titleDraft.trim() })}><Save size={15}/>{t.rename}</button>
+            <button className="pvs-primary pvs-export-shortcut" onClick={() => { setActivePanel("export"); setExportOpen(true); }}><Download size={16}/>{t.export}</button>
+          </div>
+        </div>
+
+        <div className="pvs-preview-card">
+          <div className="pvs-preview-head"><span><MonitorPlay size={16}/>{t.preview}</span><span>{selectedScene ? `${selectedScene.sceneIndex ? String(selectedScene.sceneIndex).padStart(2,"0") : ""} / ${scenes.length}` : "—"}</span></div>
+          <div className="pvs-preview-stage">
+            {mediaForScene ? mediaForScene.kind === "video"
+              ? <video key={mediaForScene.url} src={mediaForScene.url} controls playsInline className="pvs-preview-media" />
+              : <img src={mediaForScene.url} alt={selectedScene?.title ?? "Scene media"} className="pvs-preview-media" />
+              : <div className="pvs-no-media"><FileImage size={35}/><strong>{t.noMedia}</strong><span>{t.addMedia}</span></div>}
+            {selectedScene && <div className="pvs-preview-caption"><strong>{selectedScene.visualText || selectedScene.title}</strong><span>{selectedScene.narration}</span></div>}
+          </div>
+          <div className="pvs-preview-foot"><span>{selectedScene ? selectedScene.title : t.noSceneSelected}</span><span>{selectedScene ? `${selectedScene.durationSeconds}s` : "00:00"}</span></div>
+        </div>
+
+        <div className="pvs-section-heading"><div><h2>{t.scenes}</h2><small>{t.realMediaOnly}</small></div><button className="pvs-secondary" onClick={() => addScene.mutate({ projectId, title: locale === "ar" ? "مشهد جديد" : "New scene", durationSeconds: 12, narration: "", visualText: "", transition: "Dissolve" })}><Plus size={15}/>{t.addScene}</button></div>
+        <div className="pvs-scene-strip">
+          {scenes.length ? scenes.map((scene, index) => {
+            const thumb = scene.imageUrl || sceneAssets(scene.id).find(a => a.kind === "image" || a.kind === "video")?.url;
+            return <button key={scene.id} draggable onDragStart={() => setDragSceneId(scene.id)} onDragOver={e => e.preventDefault()} onDrop={() => handleReorder(scene.id)} onClick={() => setSelectedSceneId(scene.id)} className={`pvs-scene-card ${selectedScene?.id === scene.id ? "selected" : ""}`}>
+              <div className="pvs-scene-thumb">{thumb ? <img src={thumb} alt=""/> : <span>{String(index + 1).padStart(2,"0")}</span>}<small>{scene.durationSeconds}s</small></div>
+              <strong>{scene.title}</strong><span>{scene.imageUrl || sceneAssets(scene.id).some(a => a.kind === "image" || a.kind === "video") ? <Check size={12}/> : <Upload size={12}/>} {scene.imageUrl || sceneAssets(scene.id).some(a => a.kind === "image" || a.kind === "video") ? t.saved : t.addMedia}</span>
+            </button>;
+          }) : <div className="pvs-empty-inline">{t.noScenes}</div>}
+        </div>
+
+        <div className="pvs-timeline">
+          <div className="pvs-section-heading"><div><h2>{t.timeline}</h2><small>{durationLabel} · {scenes.length} {t.scenes}</small></div><button className="pvs-secondary" onClick={() => startUpload("audio")}><Upload size={14}/>{t.upload}</button></div>
+          <div className="pvs-track"><label><Clapperboard size={14}/>{t.videoTrack}</label><div className="pvs-track-content">{scenes.map((scene, index) => <button key={scene.id} onClick={() => setSelectedSceneId(scene.id)} className={`pvs-track-scene ${selectedScene?.id === scene.id ? "selected" : ""}`} style={{ flex: Math.max(1, scene.durationSeconds) }}><span>{index + 1}. {scene.title}</span><small>{scene.durationSeconds}s</small></button>)}</div></div>
+          {(["voice", "music"] as Track[]).map(track => <div className="pvs-track" key={track}><label>{track === "voice" ? <Mic2 size={14}/> : <Music2 size={14}/>}{track === "voice" ? t.voiceTrack : t.musicTrack}</label><div className="pvs-track-content pvs-audio-track">{(clipsQuery.data ?? []).filter(c => c.track === track).map(clip => <div key={clip.id} className="pvs-audio-clip" style={{ marginInlineStart: `${clip.startSeconds / Math.max(1,durationTotal) * 100}%` }}><span>{clip.name}</span><small>{clip.durationSeconds}s</small><input aria-label="Clip start" title="Start position" type="range" min="0" max={Math.max(1, durationTotal)} value={clip.startSeconds} onChange={e => updateClip.mutate({ projectId, clipId: clip.id, startSeconds: Number(e.target.value) })}/><button title={clip.muted ? t.unmute : t.mute} onClick={() => updateClip.mutate({ projectId, clipId: clip.id, muted: !clip.muted })}>{clip.muted ? <VolumeX size={13}/> : <Volume2 size={13}/>}</button><input aria-label="Volume" type="range" min="0" max="100" value={clip.volume} onChange={e => updateClip.mutate({ projectId, clipId: clip.id, volume: Number(e.target.value) })}/></div>)}{!(clipsQuery.data ?? []).some(c => c.track === track) && <span className="pvs-track-empty">{track === "voice" ? t.noAudio : t.noAudio}</span>}</div></div>)}
+        </div>
       </section>
 
-      <aside className="order-3 space-y-5"><Tabs defaultValue="generate" className="studio-tabs"><TabsList className="grid w-full grid-cols-3 rounded-xl bg-slate-100 p-1"><TabsTrigger value="generate">{tr("التوليد", "Generate")}</TabsTrigger><TabsTrigger value="scenes">{tr("المشاهد", "Scenes")}</TabsTrigger><TabsTrigger value="export">{tr("التصدير", "Export")}</TabsTrigger></TabsList><TabsContent value="generate" className="mt-4 space-y-4"><Card className="glass-card p-5"><div className="flex items-center gap-2"><div className="icon-box cyan"><WandSparkles size={17}/></div><div><h3 className="font-black">{tr("حوّل الفكرة إلى فيلم", "Turn an idea into a film")}</h3><p className="text-xs text-slate-400">{tr("سيناريو، مشاهد، تعليق، ولوحات بصرية", "Script, scenes, voice-over and visual boards")}</p></div></div><Textarea value={prompt} onChange={e => setPrompt(e.target.value)} placeholder={tr("مثال: فيلم وثائقي عن المدن الذكية وتأثيرها على حياتنا...", "Example: A documentary about smart cities and how they change our lives...")} className="mt-4 min-h-[110px] resize-none rounded-xl border-slate-200 bg-white/70 leading-7"/><label htmlFor="script-language" className="mt-3 block text-xs font-bold text-slate-500">{tr("لغة الفيديو والمشاهد", "Video and scene language")}</label><Input id="script-language" value={scriptLanguage} onChange={e => setScriptLanguage(e.target.value)} placeholder="English, العربية, Français, 日本語..." maxLength={80} className="mt-2 rounded-xl border-slate-200 bg-white/70" aria-describedby="script-language-help"/><p id="script-language-help" className="mt-1 text-[11px] text-slate-400">{tr("اكتب اسم أي لغة أو تنويعة لغوية؛ ستُستخدم لنصوص السيناريو والتعليق والعناوين.", "Enter any language or locale for the script, narration and titles.")}</p><div className="mt-3 flex gap-2"><Button onClick={handleGenerate} disabled={generateScript.isPending} className="flex-1 rounded-xl bg-slate-900 font-black hover:bg-cyan-700"><Sparkles size={15}/> {generateScript.isPending ? tr("جاري التوليد...", "Generating...") : tr("توليد المخطط", "Generate outline")}</Button><Button onClick={() => generateImage.mutate({ projectId: selectedProjectId, sceneId: typeof currentScene.id === "number" ? currentScene.id : undefined, prompt: prompt || tr("مشهد سينمائي مستقبلي", "A cinematic futuristic scene") })} variant="outline" className="rounded-xl"><ImageIcon size={15}/></Button></div>{generated && <div className="mt-4 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-xs font-bold text-cyan-800">تم تجهيز مخطط أولي من الوصف، ويمكنك مراجعته وتعديل كل مشهد قبل الإنتاج.</div>}</Card><Card className="glass-card p-5"><div className="flex items-center justify-between"><div><p className="text-xs font-bold text-slate-400">{tr("حالة الإنتاج", "Production status")}</p><h3 className="mt-1 font-black">{notice}</h3></div><div className="radar-dot"><span/></div></div><div className="mt-4 grid grid-cols-3 gap-2 text-center">{[["24","مشهد"],["90:00","المدة"],["1080p","الدقة"]].map(([v,l]) => <div className="metric" key={l}><strong>{v}</strong><span>{l}</span></div>)}</div></Card></TabsContent><TabsContent value="scenes" className="mt-4"><Card className="glass-card divide-y p-2">{scenes.map(scene => <button key={scene.id} onClick={() => setActiveScene(scene.id)} className={`scene-list ${activeScene === scene.id ? "active" : ""}`}><span className={`mini-thumb bg-gradient-to-br ${scene.color}`}>{String(scene.id).padStart(2,"0")}</span><span className="min-w-0 text-right"><strong className="block truncate text-sm">{scene.title}</strong><small>{scene.durationSeconds} ثانية · {scene.transition ?? "Dissolve"}</small></span><ChevronLeft size={15} className="mr-auto text-slate-300"/></button>)}</Card></TabsContent><TabsContent value="export" className="mt-4"><Card className="glass-card p-5"><h3 className="font-black">{tr("إعدادات التصدير", "Export settings")}</h3><p className="mt-1 text-xs leading-6 text-slate-400">{tr("يتم تجهيز الفيديو على مراحل مع الحفاظ على ترتيب المسارات.", "The video is prepared in stages while preserving track order.")}</p><label className="mt-4 block text-xs font-bold text-slate-500">{tr("جودة الصورة", "Video quality")}</label><select value={quality} onChange={e => setQuality(e.target.value)} className="mt-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold"><option>1080p HD</option><option>720p HD</option><option>4K UHD</option></select><Button onClick={handleExport} className="mt-4 w-full rounded-xl bg-cyan-600 font-black hover:bg-cyan-700"><Download size={15}/> {tr("بدء التصدير", "Start export")}</Button></Card></TabsContent></Tabs></aside>
-    </main>
-    {exportOpen && <div className="export-drawer"><div className="flex items-center justify-between"><div><p className="eyebrow">{tr("تصدير", "Export")} {quality}</p><h3 className="text-lg font-black">{tr("جاري تجهيز الفيديو النهائي", "Preparing final video")}</h3></div><button onClick={() => setExportOpen(false)} className="text-slate-400">×</button></div><div className="mt-5 space-y-3">{[[tr("تحليل المشاهد والمسارات", "Analyzing scenes and tracks"), true],[tr("تجهيز الصوت والترجمة", "Preparing audio and subtitles"), true],[tr("ترميز الفيديو بجودة HD", "Encoding video in HD"), exportProgress === 100]].map(([label, done]) => <div className="flex items-center gap-3 text-sm" key={String(label)}>{done ? <CheckCircle2 className="text-emerald-500" size={17}/> : <Clock3 className="text-cyan-500" size={17}/>}<span className={done ? "font-bold" : "text-slate-500"}>{label}</span></div>)}</div><Progress value={exportProgress} className="mt-5"/><div className="mt-2 flex justify-between text-xs font-bold text-slate-400"><span>{exportProgress}%</span><span>{latestExport?.status === "complete" ? tr("جاهز", "Ready") : latestExport?.status === "failed" ? tr("تعذر التصدير", "Export failed") : tr("بانتظار المعالجة", "Waiting for processing")}</span></div>{latestExport?.status === "complete" && latestExport.outputUrl && <a href={latestExport.outputUrl} target="_blank" rel="noreferrer" className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white"><Download size={15}/> {tr("تنزيل", "Download")} {latestExport.format}</a>}{latestExport?.status === "failed" && <p className="mt-4 text-sm font-bold text-red-600">{tr("لم يكتمل التصدير. تحقق من إعداد خدمة المعالجة ثم أعد المحاولة.", "Export did not complete. Check the render service configuration and try again.")}</p>}</div>}
+      <aside className="pvs-inspector">
+        <div className="pvs-inspector-tabs">
+          <button className={activePanel === "script" ? "active" : ""} onClick={() => setActivePanel("script")}><WandSparkles size={15}/></button>
+          <button className={activePanel === "media" ? "active" : ""} onClick={() => setActivePanel("media")}><FileImage size={15}/></button>
+          <button className={activePanel === "export" ? "active" : ""} onClick={() => setActivePanel("export")}><Download size={15}/></button>
+        </div>
+
+        {activePanel === "script" && <div className="pvs-panel-content">
+          <span className="pvs-kicker">{t.generate}</span><h2>{t.addIdea}</h2>
+          <label>{t.prompt}</label><textarea value={prompt} onChange={e => setPrompt(e.target.value)} rows={6} placeholder={t.prompt}/>
+          <label>{t.language}</label><input value={scriptLanguage} onChange={e => setScriptLanguage(e.target.value)} maxLength={80} placeholder={t.languageHint}/>
+          <small>{t.languageHint}</small>
+          <button className="pvs-primary pvs-wide" disabled={generateScript.isPending || !projectId} onClick={() => void handleGenerateScript()}>{generateScript.isPending ? <Loader2 className="spin" size={15}/> : <Sparkles size={15}/>}{generateScript.isPending ? t.generating : t.generate}</button>
+          <div className="pvs-divider"/>
+          {selectedScene && <><h3>{t.edit}</h3><label>{t.title}</label><input value={sceneDraft.title} onChange={e => setSceneDraft(s => ({...s,title:e.target.value}))}/><label>{t.duration}</label><input type="number" min="1" max="5400" value={sceneDraft.durationSeconds} onChange={e => setSceneDraft(s => ({...s,durationSeconds:Number(e.target.value)}))}/><label>{t.narration}</label><small>{t.voiceHint}</small><textarea rows={4} value={sceneDraft.narration} onChange={e => setSceneDraft(s => ({...s,narration:e.target.value}))}/><label>{t.caption}</label><textarea rows={2} value={sceneDraft.visualText} onChange={e => setSceneDraft(s => ({...s,visualText:e.target.value}))}/><label>{t.transition}</label><select value={sceneDraft.transition} onChange={e => setSceneDraft(s => ({...s,transition:e.target.value}))}><option>Dissolve</option><option>Fade</option><option>Wipe</option><option>Cut</option></select><button className="pvs-secondary pvs-wide" onClick={saveScene}><Save size={14}/>{t.save}</button><button className="pvs-secondary pvs-wide" disabled={generateImage.isPending} onClick={handleGenerateImage}>{generateImage.isPending ? <Loader2 className="spin" size={14}/> : <ImagePlus size={14}/>}{t.generateImage}</button></>}
+        </div>}
+
+        {activePanel === "media" && <div className="pvs-panel-content">
+          <span className="pvs-kicker">{t.assets}</span><h2>{t.upload}</h2><p>{t.uploadHint}</p>
+          <button className="pvs-upload-zone" onClick={() => startUpload("scene")}><Upload size={25}/><strong>{t.chooseFile}</strong><small>{t.addMedia}</small></button>
+          <button className="pvs-secondary pvs-wide" onClick={() => startUpload("audio")}><FileAudio size={15}/>{t.voiceTrack} / {t.musicTrack}</button>
+          <div className="pvs-asset-list">{assets.length ? assets.map(asset => <div key={asset.id} className="pvs-asset-item">{asset.kind === "video" ? <Video size={16}/> : asset.kind === "audio" ? <FileAudio size={16}/> : <FileImage size={16}/>}<span>{asset.name}</span><small>{asset.kind}</small></div>) : <span>{t.assetsEmpty}</span>}</div>
+        </div>}
+
+        {activePanel === "export" && <div className="pvs-panel-content">
+          <span className="pvs-kicker">{t.export}</span><h2>{t.exportHint}</h2>
+          <label>{t.quality}</label><select value={quality} onChange={e => setQuality(e.target.value as typeof quality)}><option>720p HD</option><option>1080p HD</option><option>4K UHD</option></select>
+          <label>{t.format}</label><select value={format} onChange={e => setFormat(e.target.value as typeof format)}><option>MP4</option><option>MOV</option><option>WebM</option></select>
+          <button className="pvs-primary pvs-wide" disabled={requestExport.isPending || !scenes.length} onClick={handleExport}>{requestExport.isPending ? <Loader2 className="spin" size={15}/> : <Download size={15}/>}{t.startExport}</button>
+          <div className="pvs-divider"/>
+          <label>{t.status}</label><div className="pvs-job-status"><strong>{statusLabel(exportQuery.data?.status)}</strong><span>{exportQuery.data?.progress ?? 0}%</span></div>
+          <div className="pvs-progress"><i style={{width:`${exportQuery.data?.progress ?? 0}%`}}/></div>
+          {exportQuery.data?.status === "complete" && exportQuery.data.outputUrl && <a className="pvs-primary pvs-wide" href={exportQuery.data.outputUrl} target="_blank" rel="noreferrer"><Download size={15}/>{t.download}</a>}
+          {exportQuery.data?.status === "failed" && <p className="pvs-error">{t.failed}</p>}
+        </div>}
+      </aside>
+    </main>}
+    <input ref={fileRef} type="file" hidden accept="image/*,video/*,audio/*" onChange={e => { void handleFileUpload(e.target.files?.[0]); e.currentTarget.value = ""; }}/>
   </div>;
 }

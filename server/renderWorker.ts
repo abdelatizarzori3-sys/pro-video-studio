@@ -142,17 +142,22 @@ async function renderJob(job: ExportJob): Promise<void> {
       const caption = [title, narration].filter(Boolean).join("\n");
       await writeFile(subtitlePath, `1\n00:00:00,000 --> ${formatSrtTimestamp(scene.durationSeconds)}\n${caption}\n\n`, "utf8");
       const matchingImage = assetRows.find(asset => asset.kind === "image" && asset.sceneId === scene.id) ?? assetRows.find(asset => asset.kind === "image" && asset.sceneId === null);
+      const matchingVideo = assetRows.find(asset => asset.kind === "video" && asset.sceneId === scene.id) ?? assetRows.find(asset => asset.kind === "video" && asset.sceneId === null);
       const imageUrl = scene.imageUrl || matchingImage?.url;
-      const imagePath = imageUrl ? path.join(workDir, `scene-${index + 1}-image`) : null;
-      if (imagePath && imageUrl) {
-        const signed = await resolveMediaUrl(imageUrl, scene.imageUrl ? undefined : matchingImage?.storageKey);
-        await downloadMedia(signed, imagePath);
+      const videoUrl = imageUrl ? null : matchingVideo?.url;
+      const mediaAsset = imageUrl ? matchingImage : matchingVideo;
+      const mediaUrl = imageUrl || videoUrl;
+      if (!mediaUrl) {
+        throw new Error(`المشهد "${scene.title}" لا يحتوي على صورة أو فيديو. أضف وسائط فعلية لكل مشهد قبل التصدير.`);
       }
+      const mediaPath = path.join(workDir, `scene-${index + 1}-media`);
+      const signed = await resolveMediaUrl(mediaUrl, scene.imageUrl ? undefined : mediaAsset?.storageKey);
+      await downloadMedia(signed, mediaPath);
       const subtitleFilter = `subtitles='${escapeFilterPath(subtitlePath)}':force_style='FontName=Noto Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=3,Outline=1,Shadow=0,Alignment=5,MarginV=90'`;
-      const colors = ["0x102A43", "0x243B53", "0x334E68", "0x1F3A5F", "0x3B2F63"];
-      const args = imagePath
-        ? ["-loop", "1", "-framerate", "24", "-i", imagePath, "-t", String(scene.durationSeconds), "-vf", `scale=${size.width}:${size.height}:force_original_aspect_ratio=increase,crop=${size.width}:${size.height},${subtitleFilter}`]
-        : ["-f", "lavfi", "-i", `color=c=${colors[index % colors.length]}:s=${size.width}x${size.height}:r=24:d=${scene.durationSeconds}`, "-t", String(scene.durationSeconds), "-vf", subtitleFilter];
+      const visualInput = imageUrl
+        ? ["-loop", "1", "-framerate", "24", "-i", mediaPath]
+        : ["-stream_loop", "-1", "-i", mediaPath];
+      const args = [...visualInput, "-t", String(scene.durationSeconds), "-vf", `scale=${size.width}:${size.height}:force_original_aspect_ratio=increase,crop=${size.width}:${size.height},fps=24,${subtitleFilter}`];
       await runFfmpeg([...args, "-an", "-r", "24", "-c:v", "libx264", "-preset", "veryfast", "-crf", job.quality === "4K UHD" ? "25" : "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-progress", "pipe:1", segmentPath], fraction => {
         const progress = 3 + ((completedDuration + fraction * scene.durationSeconds) / totalDuration) * 72;
         void updateJob(job.id, "rendering", progress);

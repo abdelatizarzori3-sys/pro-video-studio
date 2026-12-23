@@ -20,24 +20,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check worker credentials
+        id: credentials
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BUILT_IN_FORGE_API_URL: ${{ secrets.BUILT_IN_FORGE_API_URL }}
+          BUILT_IN_FORGE_API_KEY: ${{ secrets.BUILT_IN_FORGE_API_KEY }}
+        run: |
+          if [[ -z "$DATABASE_URL" || -z "$BUILT_IN_FORGE_API_URL" || -z "$BUILT_IN_FORGE_API_KEY" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Render worker skipped: configure DATABASE_URL, BUILT_IN_FORGE_API_URL, and BUILT_IN_FORGE_API_KEY as GitHub Actions secrets."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up pnpm
+        if: steps.credentials.outputs.ready == 'true'
         uses: pnpm/action-setup@v4
 
       - name: Set up Node.js
+        if: steps.credentials.outputs.ready == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
 
-      - name: Install FFmpeg and Arabic fonts
+      - name: Install FFmpeg and multilingual fonts
+        if: steps.credentials.outputs.ready == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-extra
+          sudo fc-cache -f
 
       - name: Install dependencies
+        if: steps.credentials.outputs.ready == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Process queued export jobs
+        if: steps.credentials.outputs.ready == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BUILT_IN_FORGE_API_URL: ${{ secrets.BUILT_IN_FORGE_API_URL }}
