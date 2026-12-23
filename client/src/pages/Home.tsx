@@ -214,10 +214,11 @@ export default function Home() {
       const result = await generateScript.mutateAsync({ projectId, prompt, tone: "Cinematic documentary", scriptLanguage: scriptLanguage.trim() || "العربية" });
       const generated = (result as { title?: string; scenes?: Array<{ title: string; durationSeconds: number; narration: string; visualText: string; transition: string }> }).scenes ?? [];
       if (!generated.length) throw new Error("The script provider returned no scenes");
-      if (generated[0] && scenes[0]) {
-        await updateScene.mutateAsync({ projectId, sceneId: scenes[0].id, title: generated[0].title, durationSeconds: generated[0].durationSeconds, narration: generated[0].narration, visualText: generated[0].visualText, transition: generated[0].transition });
+      for (let index = 0; index < Math.min(generated.length, scenes.length); index += 1) {
+        const scene = generated[index]!;
+        await updateScene.mutateAsync({ projectId, sceneId: scenes[index]!.id, title: scene.title, durationSeconds: scene.durationSeconds, narration: scene.narration, visualText: scene.visualText, transition: scene.transition });
       }
-      for (const scene of generated.slice(scenes.length ? 1 : 0, 24)) {
+      for (const scene of generated.slice(scenes.length, 24)) {
         await addScene.mutateAsync({ projectId, title: scene.title, durationSeconds: scene.durationSeconds, narration: scene.narration, visualText: scene.visualText, transition: scene.transition });
       }
       if (result.title) await renameProject.mutateAsync({ id: projectId, title: result.title.slice(0, 255) });
@@ -248,9 +249,17 @@ export default function Home() {
         dataBase64: data
       });
       if (file.type.startsWith("audio/")) {
+        const durationSeconds = await new Promise<number>(resolve => {
+          const objectUrl = URL.createObjectURL(file);
+          const audio = new Audio();
+          audio.preload = "metadata";
+          audio.onloadedmetadata = () => { const duration = Math.ceil(audio.duration); URL.revokeObjectURL(objectUrl); resolve(Number.isFinite(duration) && duration > 0 ? duration : 30); };
+          audio.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(30); };
+          audio.src = objectUrl;
+        });
         await createClip.mutateAsync({
           projectId, track: uploadModeRef.current === "audio" ? "music" : "voice",
-          name: file.name, startSeconds: 0, durationSeconds: 30, volume: 85, assetUrl: uploaded.url
+          name: file.name, startSeconds: 0, durationSeconds, volume: 85, assetUrl: uploaded.url
         });
       }
       await utils.projects.get.invalidate({ id: projectId });
