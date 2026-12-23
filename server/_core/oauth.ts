@@ -3,6 +3,7 @@ import { parse as parseCookieHeader } from "cookie";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
+import { ENV } from "./env";
 import { sdk } from "./sdk";
 
 function getQueryParam(req: Request, key: string): string | undefined {
@@ -12,6 +13,18 @@ function getQueryParam(req: Request, key: string): string | undefined {
 
 export function registerOAuthRoutes(app: Express) {
   app.get("/api/oauth/callback", async (req: Request, res: Response) => {
+    if (!ENV.oAuthServerUrl || !ENV.appId || !ENV.cookieSecret) {
+      res.status(503).json({
+        error: "OAuth is not configured",
+        missing: [
+          ...(!ENV.oAuthServerUrl ? ["OAUTH_SERVER_URL"] : []),
+          ...(!ENV.appId ? ["VITE_APP_ID"] : []),
+          ...(!ENV.cookieSecret ? ["JWT_SECRET"] : []),
+        ],
+      });
+      return;
+    }
+
     const code = getQueryParam(req, "code");
     const state = getQueryParam(req, "state");
 
