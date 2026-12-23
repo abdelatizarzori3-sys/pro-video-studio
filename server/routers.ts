@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COOKIE_NAME } from "@shared/const";
+import { ENV } from "./_core/env";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -37,7 +38,7 @@ export const appRouter = router({
       const assetId = await addAsset(ctx.user.id, input.projectId, { sceneId: input.sceneId, name: input.name, mimeType: input.mimeType, kind, storageKey: stored.key, url: stored.url });
       return { assetId, url: stored.url };
     }),
-    requestExport: protectedProcedure.input(z.object({ projectId: z.number(), quality: z.enum(["720p HD", "1080p HD", "4K UHD"]), format: z.enum(["MP4", "MOV", "WebM"]) })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); return createExport(ctx.user.id, input.projectId, input.quality, input.format); }),
+    requestExport: protectedProcedure.input(z.object({ projectId: z.number(), quality: z.enum(["720p HD", "1080p HD", "4K UHD"]), format: z.enum(["MP4", "MOV", "WebM"]) })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); if (!ENV.forgeApiUrl || !ENV.forgeApiKey) throw new Error("إعداد التخزين غير مكتمل: أضف BUILT_IN_FORGE_API_URL و BUILT_IN_FORGE_API_KEY قبل بدء إنتاج الفيديو."); return createExport(ctx.user.id, input.projectId, input.quality, input.format); }),
     latestExport: protectedProcedure.input(z.object({ projectId: z.number() })).query(({ ctx, input }) => getLatestExport(ctx.user.id, input.projectId)),
     timelineClips: protectedProcedure.input(z.object({ projectId: z.number() })).query(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); return listTimelineClips(ctx.user.id, input.projectId); }),
     createTimelineClip: protectedProcedure.input(z.object({ projectId: z.number(), track: z.enum(["voice", "music"]), name: z.string().min(1), startSeconds: z.number().min(0).default(0), durationSeconds: z.number().min(1).default(30), volume: z.number().min(0).max(100).default(80), muted: z.boolean().default(false), assetUrl: z.string().optional() })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); return createTimelineClip(ctx.user.id, input.projectId, input); }),
