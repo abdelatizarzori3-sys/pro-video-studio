@@ -1,10 +1,3 @@
-export type ExpressRequestLike = {
-  query: any;
-  headers: any;
-  protocol?: string;
-  params: any;
-};
-
 export type ExpressResponseLike = {
   status(code: number): ExpressResponseLike;
   json(body: unknown): ExpressResponseLike;
@@ -22,7 +15,3 @@ export function readHeader(headers: any, name: string): string | undefined {
   if (Array.isArray(value)) return value.join(", ");
   return typeof value === "string" ? value : undefined;
 }
-
-export type ExpressAppLike = {
-  get: (...args: any[]) => any;
-};
