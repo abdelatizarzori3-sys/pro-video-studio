@@ -1,8 +1,8 @@
 export type ExpressRequestLike = {
-  query: Record<string, unknown>;
-  headers: Record<string, string | undefined>;
-  protocol: string;
-  params: Record<string, string>;
+  query: any;
+  headers: any;
+  protocol?: string;
+  params: any;
 };
 
 export type ExpressResponseLike = {
@@ -14,6 +14,14 @@ export type ExpressResponseLike = {
   clearCookie(name: string, options?: any): ExpressResponseLike;
   cookie(name: string, value: string, options?: any): ExpressResponseLike;
 };
+
+export function readHeader(headers: any, name: string): string | undefined {
+  const value = typeof headers?.get === "function"
+    ? headers.get(name)
+    : headers?.[name] ?? headers?.[name.toLowerCase()];
+  if (Array.isArray(value)) return value.join(", ");
+  return typeof value === "string" ? value : undefined;
+}
 
 export type ExpressAppLike = {
   get: (...args: any[]) => any;
