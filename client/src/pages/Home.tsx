@@ -85,7 +85,7 @@ export default function Home() {
   const requestExport = trpc.projects.requestExport.useMutation({ onSuccess: () => { toast.success("أُضيفت مهمة التصدير إلى قائمة المعالجة"); void utils.projects.latestExport.invalidate({ projectId: selectedProjectId }); }, onError: () => toast.error("تعذر إنشاء مهمة التصدير") });
   const uploadAsset = trpc.projects.uploadAsset.useMutation({ onSuccess: () => toast.success("تم حفظ الوسيط وربطه بالمشروع"), onError: () => toast.error("تعذر رفع الملف") });
   const fileInput = useRef<HTMLInputElement>(null);
-  const generateScript = trpc.projects.generateScript.useMutation({ onSuccess: (result) => { setGenerated(true); result.scenes?.slice(0, 24).forEach((scene: { title: string; durationSeconds: number; narration: string; visualText: string; transition: string }) => addScene.mutate({ projectId: selectedProjectId, title: scene.title, durationSeconds: scene.durationSeconds, narration: scene.narration, visualText: scene.visualText, transition: scene.transition })); toast.success("تم إعداد مخطط السيناريو وحفظ المشاهد"); }, onError: () => toast.error("سجّل الدخول لتفعيل التوليد الذكي") });
+  const generateScript = trpc.projects.generateScript.useMutation({ onSuccess: () => { setGenerated(true); setLocalOrder(null); void utils.projects.get.invalidate({ id: selectedProjectId }); void utils.projects.list.invalidate(); toast.success("تم إعداد مخطط السيناريو وحفظ المشاهد"); }, onError: () => toast.error("سجّل الدخول لتفعيل التوليد الذكي") });
   const generateImage = trpc.projects.generateImage.useMutation({ onSuccess: () => toast.success("تم إنشاء لوحة بصرية جديدة"), onError: () => toast.error("سجّل الدخول لتفعيل توليد الصور") });
 
   const handleGenerate = () => {
