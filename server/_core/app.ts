@@ -4,6 +4,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { ENV } from "./env";
 
 export function createApp() {
   const app = express();
@@ -24,6 +25,16 @@ export function createApp() {
     }),
   );
 
+
+  app.get("/api/health", (_req: any, res: any) => {
+    res.status(200).json({
+      status: "ok",
+      service: "pro-video-studio",
+      databaseConfigured: Boolean(ENV.databaseUrl),
+      authConfigured: Boolean(ENV.oAuthServerUrl && ENV.appId && ENV.cookieSecret),
+      mediaConfigured: Boolean(ENV.forgeApiUrl && ENV.forgeApiKey),
+    });
+  });
 
   return app;
 }
