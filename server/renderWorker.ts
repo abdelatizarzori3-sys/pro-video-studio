@@ -141,8 +141,14 @@ async function renderJob(job: ExportJob): Promise<void> {
       const narration = String(scene.narration || "").replace(/\r?\n/g, " ").trim();
       const caption = [title, narration].filter(Boolean).join("\n");
       await writeFile(subtitlePath, `1\n00:00:00,000 --> ${formatSrtTimestamp(scene.durationSeconds)}\n${caption}\n\n`, "utf8");
+      const matchingVideo = assetRows.find(asset => asset.kind === "video" && asset.sceneId === scene.id) ?? assetRows.find(asset => asset.kind === "video" && asset.sceneId === null);
       const matchingImage = assetRows.find(asset => asset.kind === "image" && asset.sceneId === scene.id) ?? assetRows.find(asset => asset.kind === "image" && asset.sceneId === null);
-      const imageUrl = scene.imageUrl || matchingImage?.url;
+      const videoPath = matchingVideo ? path.join(workDir, `scene-${index + 1}-video`) : null;
+      if (videoPath && matchingVideo) {
+        const signed = await resolveMediaUrl(matchingVideo.url, matchingVideo.storageKey);
+        await downloadMedia(signed, videoPath);
+      }
+      const imageUrl = videoPath ? null : scene.imageUrl || matchingImage?.url;
       const imagePath = imageUrl ? path.join(workDir, `scene-${index + 1}-image`) : null;
       if (imagePath && imageUrl) {
         const signed = await resolveMediaUrl(imageUrl, scene.imageUrl ? undefined : matchingImage?.storageKey);
@@ -150,9 +156,12 @@ async function renderJob(job: ExportJob): Promise<void> {
       }
       const subtitleFilter = `subtitles='${escapeFilterPath(subtitlePath)}':force_style='FontName=Noto Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=3,Outline=1,Shadow=0,Alignment=5,MarginV=90'`;
       const colors = ["0x102A43", "0x243B53", "0x334E68", "0x1F3A5F", "0x3B2F63"];
-      const args = imagePath
-        ? ["-loop", "1", "-framerate", "24", "-i", imagePath, "-t", String(scene.durationSeconds), "-vf", `scale=${size.width}:${size.height}:force_original_aspect_ratio=increase,crop=${size.width}:${size.height},${subtitleFilter}`]
-        : ["-f", "lavfi", "-i", `color=c=${colors[index % colors.length]}:s=${size.width}x${size.height}:r=24:d=${scene.durationSeconds}`, "-t", String(scene.durationSeconds), "-vf", subtitleFilter];
+      const scaleCrop = `scale=${size.width}:${size.height}:force_original_aspect_ratio=increase,crop=${size.width}:${size.height},${subtitleFilter}`;
+      const args = videoPath
+        ? ["-stream_loop", "-1", "-i", videoPath, "-t", String(scene.durationSeconds), "-vf", scaleCrop]
+        : imagePath
+          ? ["-loop", "1", "-framerate", "24", "-i", imagePath, "-t", String(scene.durationSeconds), "-vf", scaleCrop]
+          : ["-f", "lavfi", "-i", `color=c=${colors[index % colors.length]}:s=${size.width}x${size.height}:r=24:d=${scene.durationSeconds}`, "-t", String(scene.durationSeconds), "-vf", subtitleFilter];
       await runFfmpeg([...args, "-an", "-r", "24", "-c:v", "libx264", "-preset", "veryfast", "-crf", job.quality === "4K UHD" ? "25" : "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-progress", "pipe:1", segmentPath], fraction => {
         const progress = 3 + ((completedDuration + fraction * scene.durationSeconds) / totalDuration) * 72;
         void updateJob(job.id, "rendering", progress);
