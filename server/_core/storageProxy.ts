@@ -1,7 +1,7 @@
-import type { Express, Request, Response } from "express";
+import type { Application, Request, Response } from "express-serve-static-core";
 import { ENV } from "./env";
 
-export function registerStorageProxy(app: Express) {
+export function registerStorageProxy(app: Application) {
   const handleStorage = async (req: Request, res: Response) => {
     const key = (req.params as Record<string, string>)[0];
     if (!key) {
