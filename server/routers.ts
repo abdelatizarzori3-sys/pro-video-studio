@@ -47,7 +47,20 @@ export const appRouter = router({
       if (buffer.byteLength > 50 * 1024 * 1024) throw new Error("الملف أكبر من الحد المسموح 50MB");
       const stored = await storagePut(`${ctx.user.id}-projects/${input.projectId}/${Date.now()}-${safeName}`, buffer, input.mimeType);
       const assetId = await addAsset(ctx.user.id, input.projectId, { sceneId: input.sceneId, name: input.name, mimeType: input.mimeType, kind, storageKey: stored.key, url: stored.url });
-      return { assetId, url: stored.url };
+      let clipId: number | null = null;
+      if (kind === "audio") {
+        const track = /music|soundtrack|ambient|موسيقى|مؤثر/i.test(input.name) ? "music" : "voice";
+        const projectDuration = Math.max(1, Math.min(5400, project.scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0)));
+        clipId = await createTimelineClip(ctx.user.id, input.projectId, {
+          track,
+          name: input.name,
+          startSeconds: 0,
+          durationSeconds: projectDuration,
+          volume: track === "music" ? 55 : 85,
+          assetUrl: stored.url,
+        });
+      }
+      return { assetId, url: stored.url, clipId };
     }),
     requestExport: protectedProcedure.input(z.object({ projectId: z.number(), quality: z.enum(["720p HD", "1080p HD", "4K UHD"]), format: z.enum(["MP4", "MOV", "WebM"]) })).mutation(async ({ ctx, input }) => { const project = await getProject(ctx.user.id, input.projectId); if (!project) throw new Error("المشروع غير متاح للمستخدم الحالي"); return createExport(ctx.user.id, input.projectId, input.quality, input.format); }),
     latestExport: protectedProcedure.input(z.object({ projectId: z.number() })).query(({ ctx, input }) => getLatestExport(ctx.user.id, input.projectId)),
