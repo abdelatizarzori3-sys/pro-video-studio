@@ -124,7 +124,7 @@ export async function addScenes(
       .returning();
   });
 }
-export async function updateScene(projectId: number, sceneId: number, input: { title?: string; durationSeconds?: number; narration?: string; visualText?: string; transition?: string }) {
+export async function updateScene(projectId: number, sceneId: number, input: { title?: string; durationSeconds?: number; narration?: string; visualText?: string; visualPrompt?: string; transition?: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   await db.update(videoScenes).set({ ...input, updatedAt: new Date() }).where(and(eq(videoScenes.id, sceneId), eq(videoScenes.projectId, projectId)));
