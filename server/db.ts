@@ -92,6 +92,38 @@ export async function addScene(projectId: number, input: { title: string; durati
   await db.insert(videoScenes).values({ projectId, sceneIndex: nextIndex, ...input });
   return nextIndex;
 }
+export async function addScenes(
+  userId: number,
+  projectId: number,
+  scenes: Array<{ title: string; durationSeconds: number; narration?: string; visualText?: string; transition?: string }>,
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  if (scenes.length === 0) return [];
+
+  return db.transaction(async tx => {
+    // Lock the owning project row so concurrent generations cannot assign duplicate scene indexes.
+    const ownedProjects = await tx
+      .select({ id: videoProjects.id })
+      .from(videoProjects)
+      .where(and(eq(videoProjects.id, projectId), eq(videoProjects.userId, userId)))
+      .for("update");
+    if (!ownedProjects[0]) throw new Error("المشروع غير متاح للمستخدم الحالي");
+
+    const latest = await tx
+      .select({ sceneIndex: videoScenes.sceneIndex })
+      .from(videoScenes)
+      .where(eq(videoScenes.projectId, projectId))
+      .orderBy(desc(videoScenes.sceneIndex))
+      .limit(1);
+    const firstIndex = (latest[0]?.sceneIndex ?? 0) + 1;
+
+    return tx
+      .insert(videoScenes)
+      .values(scenes.map((scene, index) => ({ projectId, sceneIndex: firstIndex + index, ...scene })))
+      .returning();
+  });
+}
 export async function updateScene(projectId: number, sceneId: number, input: { title?: string; durationSeconds?: number; narration?: string; visualText?: string; transition?: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
