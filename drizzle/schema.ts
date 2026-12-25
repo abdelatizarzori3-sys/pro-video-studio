@@ -36,6 +36,7 @@ export const videoScenes = pgTable("video_scenes", {
   durationSeconds: integer("durationSeconds").default(12).notNull(),
   narration: text("narration"),
   visualText: text("visualText"),
+  visualPrompt: text("visualPrompt"),
   imageUrl: text("imageUrl"),
   transition: varchar("transition", { length: 64 }).default("Dissolve").notNull(),
   createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
