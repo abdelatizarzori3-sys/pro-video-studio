@@ -144,3 +144,236 @@ body { background-image:radial-gradient(ellipse at 18% 0%,rgba(51,91,156,.18),tr
 .audio-director-shell .director-word { border-bottom:1px solid rgba(148,163,184,.09); }
 .audio-director-shell .director-word.active { background:rgba(58,201,196,.12); }
 .audio-director-shell .director-word:hover { background:rgba(255,255,255,.035); }
+
+
+/* FUTURE CINEMA — immersive product finish */
+:root {
+  --studio-cyan: #72f4eb;
+  --studio-violet: #a99aff;
+  --studio-gold: #f4c77c;
+  --studio-line: rgba(153, 180, 220, .16);
+}
+html { scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(85, 111, 206, .22), transparent 48%),
+    radial-gradient(ellipse at 100% 45%, rgba(33, 191, 187, .08), transparent 36%),
+    #070b14;
+}
+.studio-shell {
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
+}
+.studio-shell::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: .22;
+  background:
+    linear-gradient(rgba(116, 151, 201, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(116, 151, 201, .055) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to bottom, black, transparent 82%);
+}
+.studio-shell .topbar {
+  padding-inline: clamp(14px, 3vw, 42px);
+  border-bottom: 1px solid rgba(129, 166, 214, .17) !important;
+  background: rgba(7, 11, 20, .78) !important;
+  backdrop-filter: blur(24px) saturate(150%);
+}
+.studio-shell .brand-mark {
+  position: relative;
+  box-shadow: 0 0 0 1px rgba(114,244,235,.12), 0 0 34px rgba(73,214,211,.2), inset 0 1px rgba(255,255,255,.18);
+}
+.studio-shell .brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid rgba(114,244,235,.18);
+  border-radius: 17px;
+  animation: studio-orbit 8s linear infinite;
+}
+.studio-shell main {
+  position: relative;
+  padding-top: clamp(22px, 3vw, 42px);
+  padding-bottom: 56px;
+}
+.studio-shell main > section > div:first-child {
+  gap: 18px;
+}
+.studio-shell .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px;
+  border: 1px solid rgba(114,244,235,.2);
+  border-radius: 999px;
+  background: rgba(52,190,188,.075);
+  box-shadow: inset 0 0 18px rgba(114,244,235,.035);
+}
+.studio-shell .eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #72f4eb;
+  box-shadow: 0 0 0 5px rgba(114,244,235,.11), 0 0 16px rgba(114,244,235,.65);
+}
+.studio-shell .preview-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 27px;
+  padding: 13px;
+  background: linear-gradient(145deg, rgba(24,38,62,.96), rgba(8,15,28,.98));
+  box-shadow: 0 32px 90px rgba(0,0,0,.42), 0 0 0 1px rgba(114,244,235,.045), inset 0 1px rgba(255,255,255,.06);
+}
+.studio-shell .preview-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 22%, rgba(255,255,255,.035) 42%, transparent 58%);
+  transform: translateX(-100%);
+  animation: studio-sheen 9s ease-in-out infinite;
+}
+.studio-shell .preview-art {
+  min-height: clamp(300px, 36vw, 520px);
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(101,225,220,.19), transparent 38%),
+    linear-gradient(135deg, #142943 0%, #17203c 52%, #102c38 100%);
+}
+.studio-shell .preview-art::before,
+.studio-shell .preview-art::after {
+  content: "";
+  position: absolute;
+  width: min(70vw, 560px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(145,229,229,.16);
+  border-radius: 50%;
+  box-shadow: 0 0 70px rgba(87,228,220,.08), inset 0 0 70px rgba(87,228,220,.045);
+  transform: rotate(-22deg) scaleY(.34);
+  pointer-events: none;
+}
+.studio-shell .preview-art::after {
+  width: min(54vw, 420px);
+  transform: rotate(34deg) scaleY(.34);
+  border-color: rgba(169,154,255,.2);
+  animation: studio-orbit 28s linear infinite;
+}
+.studio-shell .art-glow {
+  width: min(54vw, 460px);
+  height: min(54vw, 460px);
+  background: radial-gradient(circle, rgba(92,226,220,.25), rgba(113,104,220,.09) 48%, transparent 72%);
+  filter: blur(28px);
+  animation: studio-breathe 7s ease-in-out infinite;
+}
+.studio-shell .art-lines {
+  opacity: .16;
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgba(176,218,238,.42) 50%, transparent 50.2%),
+    linear-gradient(0deg, transparent 49.8%, rgba(176,218,238,.32) 50%, transparent 50.2%);
+  background-size: 100% 100%;
+  transform: perspective(600px) rotateX(58deg) scale(1.7);
+}
+.studio-shell .preview-art h1 {
+  text-wrap: balance;
+  text-shadow: 0 8px 36px rgba(0,0,0,.45), 0 0 32px rgba(114,244,235,.15);
+  letter-spacing: -.035em;
+}
+.studio-shell .preview-art p {
+  text-shadow: 0 3px 18px rgba(0,0,0,.5);
+}
+.studio-shell .play-button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.studio-shell .play-button:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 8px rgba(114,244,235,.08), 0 0 34px rgba(114,244,235,.34);
+}
+.studio-shell .project-card,
+.studio-shell .glass-card,
+.studio-shell .timeline-panel {
+  transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+}
+.studio-shell .project-card:hover,
+.studio-shell .glass-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(114,244,235,.3);
+  box-shadow: 0 25px 65px rgba(0,0,0,.28), 0 0 24px rgba(69,204,202,.055);
+}
+.studio-shell .tool-row {
+  min-height: 45px;
+  border-radius: 13px;
+}
+.studio-shell .tool-row:focus-visible,
+.studio-shell button:focus-visible,
+.studio-shell input:focus-visible,
+.studio-shell textarea:focus-visible {
+  outline: 2px solid rgba(114,244,235,.72);
+  outline-offset: 3px;
+}
+.studio-shell .timeline-panel {
+  background: rgba(9,16,29,.88);
+}
+.studio-shell .clip,
+.studio-shell .audio-clip,
+.studio-shell .music-chip {
+  transition: border-color .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.studio-shell .clip:hover,
+.studio-shell .audio-clip:hover,
+.studio-shell .music-chip:hover {
+  filter: brightness(1.15);
+  border-color: rgba(114,244,235,.52);
+}
+.studio-shell .studio-tabs [role="tablist"] {
+  border: 1px solid var(--studio-line);
+  background: rgba(7,13,24,.72) !important;
+}
+.studio-shell .studio-tabs [role="tab"][data-state="active"] {
+  color: #08151d !important;
+  background: linear-gradient(135deg, #82f5e9, #91b9ff) !important;
+  box-shadow: 0 5px 22px rgba(87,210,211,.16);
+}
+.studio-shell .export-drawer {
+  border-radius: 22px;
+  backdrop-filter: blur(22px);
+}
+@keyframes studio-breathe {
+  0%, 100% { transform: scale(.92); opacity: .72; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes studio-orbit {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+@keyframes studio-sheen {
+  0%, 72%, 100% { transform: translateX(-110%); }
+  88% { transform: translateX(110%); }
+}
+@media (max-width: 800px) {
+  .studio-shell .topbar { padding-inline: 13px; }
+  .studio-shell main { padding: 17px 13px 42px; }
+  .studio-shell .preview-card { border-radius: 19px; padding: 8px; }
+  .studio-shell .preview-art { min-height: 310px; }
+  .studio-shell .preview-art h1 { font-size: clamp(2rem, 8vw, 3.1rem); }
+  .studio-shell .preview-art::before { width: 90vw; }
+  .studio-shell .preview-art::after { width: 70vw; }
+  .studio-shell .project-card:hover, .studio-shell .glass-card:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .studio-shell *, .studio-shell *::before, .studio-shell *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
