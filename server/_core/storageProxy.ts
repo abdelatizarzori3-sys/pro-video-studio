@@ -1,8 +1,7 @@
-import type { ExpressAppLike, ExpressRequestLike, ExpressResponseLike } from "./expressTypes";
 import { ENV } from "./env";
 
-export function registerStorageProxy(app: ExpressAppLike) {
-  const handleStorage = async (req: ExpressRequestLike, res: ExpressResponseLike) => {
+export function registerStorageProxy(app: any) {
+  const handleStorage = async (req: any, res: any) => {
     const key = (req.params as Record<string, string>)[0];
     if (!key) {
       res.status(400).send("Missing storage key");
