@@ -1,18 +1,18 @@
 import { COOKIE_NAME, ONE_YEAR_MS, OAUTH_STATE_COOKIE, decodeOAuthState } from "@shared/const";
 import { parse as parseCookieHeader } from "cookie";
-import { readHeader, type ExpressAppLike, type ExpressRequestLike, type ExpressResponseLike } from "./expressTypes";
+import { readHeader } from "./expressTypes";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { ENV } from "./env";
 import { sdk } from "./sdk";
 
-function getQueryParam(req: ExpressRequestLike, key: string): string | undefined {
+function getQueryParam(req: any, key: string): string | undefined {
   const value = req.query[key];
   return typeof value === "string" ? value : undefined;
 }
 
-export function registerOAuthRoutes(app: ExpressAppLike) {
-  app.get("/api/oauth/callback", async (req: Request, res: ExpressResponseLike) => {
+export function registerOAuthRoutes(app: any) {
+  app.get("/api/oauth/callback", async (req: any, res: any) => {
     if (!ENV.oAuthServerUrl || !ENV.appId || !ENV.cookieSecret) {
       res.status(503).json({
         error: "OAuth is not configured",
