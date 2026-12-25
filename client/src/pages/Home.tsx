@@ -83,7 +83,7 @@ export default function Home() {
   const updateTimelineClip = trpc.projects.updateTimelineClip.useMutation({ onSuccess: () => toast.success("تم حفظ مزامنة المسار") });
   const createTimelineClip = trpc.projects.createTimelineClip.useMutation({ onSuccess: (clipId, variables) => { const fallbackId = variables.track === "voice" ? 101 : 102; setPersistedClipIds(current => ({ ...current, [fallbackId]: clipId })); setCreatingClipIds(current => current.filter(id => id !== fallbackId)); toast.success("تم حفظ المقطع في المسار"); void utils.projects.timelineClips.invalidate(); }, onError: (_error, variables) => { const fallbackId = variables.track === "voice" ? 101 : 102; setCreatingClipIds(current => current.filter(id => id !== fallbackId)); toast.error("تعذر حفظ المقطع"); } });
   const requestExport = trpc.projects.requestExport.useMutation({ onSuccess: () => { toast.success("أُضيفت مهمة التصدير إلى قائمة المعالجة"); void utils.projects.latestExport.invalidate({ projectId: selectedProjectId }); }, onError: () => toast.error("تعذر إنشاء مهمة التصدير") });
-  const uploadAsset = trpc.projects.uploadAsset.useMutation({ onSuccess: () => toast.success("تم حفظ الوسيط وربطه بالمشروع"), onError: () => toast.error("تعذر رفع الملف") });
+  const uploadAsset = trpc.projects.uploadAsset.useMutation({ onSuccess: () => { toast.success("تم حفظ الوسيط وربطه بالمشروع"); void utils.projects.get.invalidate({ id: selectedProjectId }); void utils.projects.timelineClips.invalidate({ projectId: selectedProjectId }); }, onError: () => toast.error("تعذر رفع الملف") });
   const fileInput = useRef<HTMLInputElement>(null);
   const generateScript = trpc.projects.generateScript.useMutation({ onSuccess: () => { setGenerated(true); setLocalOrder(null); void utils.projects.get.invalidate({ id: selectedProjectId }); void utils.projects.list.invalidate(); toast.success("تم إعداد مخطط السيناريو وحفظ المشاهد"); }, onError: () => toast.error("سجّل الدخول لتفعيل التوليد الذكي") });
   const generateImage = trpc.projects.generateImage.useMutation({ onSuccess: () => toast.success("تم إنشاء لوحة بصرية جديدة"), onError: () => toast.error("سجّل الدخول لتفعيل توليد الصور") });
@@ -130,7 +130,7 @@ export default function Home() {
     if (file.size > 35 * 1024 * 1024) { toast.error("الحد الحالي للملف الواحد 35MB لتفادي فشل الرفع"); return; }
     const reader = new FileReader();
     reader.onerror = () => toast.error("تعذرت قراءة الملف من الجهاز");
-    reader.onload = () => { if (typeof reader.result === "string") uploadAsset.mutate({ projectId: selectedProjectId, name: file.name, mimeType: file.type || "application/octet-stream", dataBase64: reader.result }); else toast.error("تعذر تجهيز الملف للرفع"); };
+    reader.onload = () => { if (typeof reader.result === "string") uploadAsset.mutate({ projectId: selectedProjectId, sceneId: typeof currentScene.id === "number" ? currentScene.id : undefined, name: file.name, mimeType: file.type || "application/octet-stream", dataBase64: reader.result }); else toast.error("تعذر تجهيز الملف للرفع"); };
     reader.readAsDataURL(file);
   };
 
