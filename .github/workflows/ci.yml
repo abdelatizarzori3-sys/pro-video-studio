@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/safe-repair-2026-12-21
+      - feature/full-reference-studio-rebuild
 
 jobs:
   verify:
