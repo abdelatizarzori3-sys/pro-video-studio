@@ -1,6 +1,6 @@
 export type ExpressRequestLike = {
   query: Record<string, unknown>;
-  headers: Record<string, string | string[] | undefined>;
+  headers: Record<string, string | undefined>;
   protocol: string;
   params: Record<string, string>;
 };
