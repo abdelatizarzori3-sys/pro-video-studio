@@ -84,7 +84,7 @@ export async function getProject(userId: number, projectId: number) {
   const assets = await db.select().from(projectAssets).where(and(eq(projectAssets.projectId, projectId), eq(projectAssets.userId, userId))).orderBy(desc(projectAssets.createdAt));
   return { project: projects[0], scenes, assets };
 }
-export async function addScene(projectId: number, input: { title: string; durationSeconds: number; narration?: string; visualText?: string; transition?: string }) {
+export async function addScene(projectId: number, input: { title: string; durationSeconds: number; narration?: string; visualText?: string; visualPrompt?: string; transition?: string }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const rows = await db.select().from(videoScenes).where(eq(videoScenes.projectId, projectId)).orderBy(desc(videoScenes.sceneIndex)).limit(1);
@@ -95,7 +95,7 @@ export async function addScene(projectId: number, input: { title: string; durati
 export async function addScenes(
   userId: number,
   projectId: number,
-  scenes: Array<{ title: string; durationSeconds: number; narration?: string; visualText?: string; transition?: string }>,
+  scenes: Array<{ title: string; durationSeconds: number; narration?: string; visualText?: string; visualPrompt?: string; transition?: string }>,
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
