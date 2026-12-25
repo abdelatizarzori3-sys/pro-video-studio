@@ -1,5 +1,5 @@
 import type { CookieOptions } from "express";
-import { readHeader, type ExpressRequestLike } from "./expressTypes";
+import { readHeader } from "./expressTypes";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
@@ -9,7 +9,7 @@ function isIpAddress(host: string) {
   return host.includes(":");
 }
 
-function isSecureRequest(req: ExpressRequestLike) {
+function isSecureRequest(req: any) {
   if (req.protocol === "https") return true;
 
   const forwardedProto = readHeader(req.headers, "x-forwarded-proto");
@@ -23,7 +23,7 @@ function isSecureRequest(req: ExpressRequestLike) {
 }
 
 export function getSessionCookieOptions(
-  req: Request
+  req: any
 ): CookieOptions {
   // const hostname = req.hostname;
   // const shouldSetDomain =
