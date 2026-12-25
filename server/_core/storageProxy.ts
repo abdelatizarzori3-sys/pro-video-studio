@@ -1,4 +1,4 @@
-import type { Application, Request, Response } from "express-serve-static-core";
+import type { Application, Request, Response } from "express";
 import { ENV } from "./env";
 
 export function registerStorageProxy(app: Application) {
